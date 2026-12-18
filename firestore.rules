@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isStaff() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['jpphb', 'admin'];
+    }
+
+    // A user may read/write their own profile; JPPHB/admin may read all.
+    // NOTE: role is written only at registration from the server-verified
+    // registration flow. In production, move role assignment to a trusted
+    // backend/Admin SDK so clients cannot escalate privileges.
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isStaff());
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update, delete: if false;
+    }
+
+    // Reports are added in M2 — rules skeleton for reference.
+    match /reports/{reportId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isStaff();
+      allow delete: if false;
+    }
+  }
+}

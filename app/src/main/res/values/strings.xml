@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WaterFix</string>
+
+    <string name="login_title">WaterFix</string>
+    <string name="login_subtitle">Report faulty water facilities on campus</string>
+    <string name="register_title">Create account</string>
+
+    <string name="hint_name">Full name</string>
+    <string name="hint_email">Email</string>
+    <string name="hint_password">Password (min. 6 characters)</string>
+    <string name="hint_role">Select your role</string>
+
+    <string name="role_student">Student</string>
+    <string name="role_staff">UM Staff</string>
+    <string name="role_jpphb">JPPHB personnel</string>
+    <string name="role_admin">Admin</string>
+
+    <string name="action_login">Log in</string>
+    <string name="action_register">Register</string>
+    <string name="action_go_register">No account? Register</string>
+    <string name="action_logout">Log out</string>
+
+    <string name="welcome">Welcome, %1$s (%2$s)</string>
+    <string name="student_placeholder">Student / staff home.\nM2 reporting module will be added here.</string>
+    <string name="admin_placeholder">JPPHB / admin dashboard.\nM5 maintenance dashboard will be added here.</string>
+
+    <string name="register_success">Account created successfully</string>
+    <string name="error_fill_all">Please fill in all fields</string>
+    <string name="error_password_short">Password must be at least 6 characters</string>
+</resources>
