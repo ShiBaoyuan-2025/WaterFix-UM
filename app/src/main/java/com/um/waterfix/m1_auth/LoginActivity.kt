@@ -1,4 +1,4 @@
-package com.um.waterfix.ui.auth
+package com.um.waterfix.m1_auth
 
 import android.content.Intent
 import android.os.Bundle
@@ -11,7 +11,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.um.waterfix.R
 import com.um.waterfix.data.UserRepository
-import com.um.waterfix.ui.role.RoleRouterActivity
+import com.um.waterfix.m1_auth.RoleRouterActivity
 import kotlinx.coroutines.launch
 
 class LoginActivity : AppCompatActivity() {

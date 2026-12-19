@@ -1,4 +1,4 @@
-package com.um.waterfix.ui.admin
+package com.um.waterfix.m5_admin
 
 import android.content.Intent
 import android.os.Bundle
@@ -8,7 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.um.waterfix.R
 import com.um.waterfix.data.UserRepository
-import com.um.waterfix.ui.auth.LoginActivity
+import com.um.waterfix.m1_auth.LoginActivity
 import kotlinx.coroutines.launch
 
 /** Placeholder JPPHB/admin dashboard. M5 admin module will be built here later. */

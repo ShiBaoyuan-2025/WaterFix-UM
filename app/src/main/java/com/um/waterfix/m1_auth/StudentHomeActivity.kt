@@ -1,4 +1,4 @@
-package com.um.waterfix.ui.student
+package com.um.waterfix.m1_auth
 
 import android.content.Intent
 import android.os.Bundle
@@ -8,7 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.um.waterfix.R
 import com.um.waterfix.data.UserRepository
-import com.um.waterfix.ui.auth.LoginActivity
+import com.um.waterfix.m1_auth.LoginActivity
 import kotlinx.coroutines.launch
 
 /** Placeholder student/staff home. M2 reporting module will be built here next. */

@@ -1,4 +1,4 @@
-package com.um.waterfix.ui.role
+package com.um.waterfix.m1_auth
 
 import android.content.Intent
 import android.os.Bundle
@@ -10,8 +10,8 @@ import androidx.lifecycle.lifecycleScope
 import com.um.waterfix.R
 import com.um.waterfix.data.UserRepository
 import com.um.waterfix.model.User
-import com.um.waterfix.ui.admin.AdminHomeActivity
-import com.um.waterfix.ui.student.StudentHomeActivity
+import com.um.waterfix.m5_admin.AdminHomeActivity
+import com.um.waterfix.m1_auth.StudentHomeActivity
 import kotlinx.coroutines.launch
 
 /**

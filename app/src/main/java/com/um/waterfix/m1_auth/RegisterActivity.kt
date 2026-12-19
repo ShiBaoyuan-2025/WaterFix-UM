@@ -1,4 +1,4 @@
-package com.um.waterfix.ui.auth
+package com.um.waterfix.m1_auth
 
 import android.os.Bundle
 import android.view.View

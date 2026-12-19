@@ -15,17 +15,17 @@
         tools:targetApi="35">
 
         <activity
-            android:name=".ui.auth.LoginActivity"
+            android:name=".m1_auth.LoginActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".ui.auth.RegisterActivity" android:exported="false" />
-        <activity android:name=".ui.role.RoleRouterActivity" android:exported="false" />
-        <activity android:name=".ui.student.StudentHomeActivity" android:exported="false" />
-        <activity android:name=".ui.admin.AdminHomeActivity" android:exported="false" />
+        <activity android:name=".m1_auth.RegisterActivity" android:exported="false" />
+        <activity android:name=".m1_auth.RoleRouterActivity" android:exported="false" />
+        <activity android:name=".m1_auth.StudentHomeActivity" android:exported="false" />
+        <activity android:name=".m5_admin.AdminHomeActivity" android:exported="false" />
     </application>
 
 </manifest>
