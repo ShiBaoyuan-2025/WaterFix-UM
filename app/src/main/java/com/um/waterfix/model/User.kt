@@ -18,5 +18,10 @@ data class User(
         const val ROLE_ADMIN = "admin"
 
         val ALL_ROLES = listOf(ROLE_STUDENT, ROLE_STAFF, ROLE_JPPHB, ROLE_ADMIN)
+
+        fun roleForEmail(email: String): String = when {
+            email.endsWith("@um.edu.my", ignoreCase = true) -> ROLE_STAFF
+            else -> ROLE_STUDENT
+        }
     }
 }

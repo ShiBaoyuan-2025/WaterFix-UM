@@ -21,7 +21,6 @@ class RegisterActivity : AppCompatActivity() {
     private lateinit var nameEdit: EditText
     private lateinit var emailEdit: EditText
     private lateinit var passwordEdit: EditText
-    private lateinit var roleGroup: RadioGroup
     private lateinit var progress: ProgressBar
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,7 +30,6 @@ class RegisterActivity : AppCompatActivity() {
         nameEdit = findViewById(R.id.editName)
         emailEdit = findViewById(R.id.editEmail)
         passwordEdit = findViewById(R.id.editPassword)
-        roleGroup = findViewById(R.id.roleGroup)
         progress = findViewById(R.id.progressBar)
 
         findViewById<Button>(R.id.buttonRegister).setOnClickListener { attemptRegister() }
@@ -51,12 +49,8 @@ class RegisterActivity : AppCompatActivity() {
             return
         }
 
-        val role = when (roleGroup.checkedRadioButtonId) {
-            R.id.radioStaff -> User.ROLE_STAFF
-            R.id.radioJpphb -> User.ROLE_JPPHB
-            R.id.radioAdmin -> User.ROLE_ADMIN
-            else -> User.ROLE_STUDENT
-        }
+        // Assigning role (student/staff only) based on the email
+        val role = User.roleForEmail(email)
 
         setLoading(true)
         lifecycleScope.launch {

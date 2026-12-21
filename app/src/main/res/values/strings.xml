@@ -7,7 +7,7 @@
     <string name="register_title">Create account</string>
 
     <string name="hint_name">Full name</string>
-    <string name="hint_email">Email</string>
+    <string name="hint_email">Email (UMMail Preferred)</string>
     <string name="hint_password">Password (min. 6 characters)</string>
     <string name="hint_role">Select your role</string>
 
