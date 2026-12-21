@@ -1,36 +1,78 @@
 package com.um.waterfix.m4_map
 
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
+import com.google.firebase.firestore.FirebaseFirestore
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
 
 class MapActivity : AppCompatActivity() {
+
     private lateinit var map: MapView
+    private val db = FirebaseFirestore.getInstance()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 地图"身份证"：不写这行地图会白屏
         Configuration.getInstance().userAgentValue = packageName
+
         map = MapView(this).apply {
-            setTileSource(TileSourceFactory.MAPNIK)          // 标准街道图
-            setMultiTouchControls(true)                      // 开启双指缩放
-            controller.setZoom(16.5)                         // 缩放大小（数字越大越近）
-            controller.setCenter(GeoPoint(3.1209, 101.6538)) // 锁定马大坐标
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            controller.setZoom(16.5)
+            controller.setCenter(GeoPoint(3.1209, 101.6538))
         }
         setContentView(map)
+        loadReportMarkers()
     }
 
-    // 切出/切回 App 时暂停或恢复地图，省电防卡顿
-    override fun onResume() {
-        super.onResume()
-        map.onResume()
+    private fun loadReportMarkers() {
+        db.collection("reports").addSnapshotListener { snapshots, _ ->
+            map.overlays.clear()
+            snapshots?.forEach { doc ->
+                val lat = doc.getDouble("latitude") ?: return@forEach
+                val lng = doc.getDouble("longitude") ?: return@forEach
+                val category = doc.getString("category") ?: "Water Issue"
+                val status = doc.getString("status") ?: "Pending"
+
+                val marker = Marker(map).apply {
+                    position = GeoPoint(lat, lng)
+                    title = "$category ($status)"
+                    icon = createStatusPin(status)
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    setOnMarkerClickListener { _, _ ->
+                        startActivity(
+                            Intent(this@MapActivity, TrackingActivity::class.java)
+                                .putExtra("REPORT_ID", doc.id)
+                        )
+                        true
+                    }
+                }
+                map.overlays.add(marker)
+            }
+            map.invalidate()
+        }
     }
 
-    override fun onPause() {
-        super.onPause()
-        map.onPause()
+    private fun createStatusPin(status: String): GradientDrawable {
+        val color = when (status) {
+            "Resolved" -> Color.parseColor("#2E7D32")    // 绿
+            "In Progress" -> Color.parseColor("#F57C00") // 橙
+            else -> Color.parseColor("#C62828")          // 红
+        }
+        return GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color)
+            setStroke(6, Color.WHITE)
+            setSize(48, 48)
+        }
     }
+
+    override fun onResume() { super.onResume(); map.onResume() }
+    override fun onPause() { super.onPause(); map.onPause() }
 }
