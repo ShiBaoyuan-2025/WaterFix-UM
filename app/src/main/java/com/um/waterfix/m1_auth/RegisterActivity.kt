@@ -56,7 +56,12 @@ class RegisterActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 repo.register(email, password, name, role)
-                Toast.makeText(this@RegisterActivity, R.string.register_success, Toast.LENGTH_SHORT).show()
+                repo.logout()   // Firebase auto-signs in after sign-up, so sign out first
+                Toast.makeText(
+                    this@RegisterActivity,
+                    "Account created. Check your email and verify it before logging in.",
+                    Toast.LENGTH_LONG
+                ).show()
                 finish()
             } catch (e: Exception) {
                 Toast.makeText(this@RegisterActivity, "Register failed: ${e.message}", Toast.LENGTH_LONG).show()

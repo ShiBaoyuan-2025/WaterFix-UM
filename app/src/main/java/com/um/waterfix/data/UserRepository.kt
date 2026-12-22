@@ -19,36 +19,48 @@ class UserRepository(
     val currentFirebaseUser: FirebaseUser?
         get() = auth.currentUser
 
-    /** Register a new account and write the matching role document to Firestore. */
     suspend fun register(email: String, password: String, name: String, role: String): User {
         val result = auth.createUserWithEmailAndPassword(email, password).await()
-        val uid = result.user?.uid
+        val firebaseUser = result.user
             ?: throw IllegalStateException("Registration succeeded but no UID was returned")
+        val uid = firebaseUser.uid
 
         val user = User(uid = uid, name = name, email = email, role = role)
-        // merge=true keeps any server-managed fields if the doc already exists
         firestore.collection("users").document(uid)
             .set(user, SetOptions.merge())
             .await()
+
+        // Don't fail the whole registration if the email can't be sent right now
+        runCatching { firebaseUser.sendEmailVerification().await() }
+
         return user
     }
 
-    /** Sign in with email/password. */
     suspend fun login(email: String, password: String): FirebaseUser {
         val result = auth.signInWithEmailAndPassword(email, password).await()
         return result.user ?: throw IllegalStateException("Login succeeded but no user was returned")
     }
 
-    /** Load the Firestore profile (including role) for a given Auth UID. */
     suspend fun getProfile(uid: String): User? {
         val snapshot = firestore.collection("users").document(uid).get().await()
         return snapshot.toObject(User::class.java)?.copy(uid = uid)
     }
 
-    /** Load the current user's profile. */
     suspend fun getCurrentProfile(): User? {
         val uid = currentFirebaseUser?.uid ?: return null
         return getProfile(uid)
+    }
+
+    fun isCurrentUserVerified(): Boolean = auth.currentUser?.isEmailVerified == true
+
+    suspend fun resendVerification() {
+        auth.currentUser?.sendEmailVerification()?.await()
+    }
+
+    suspend fun isLoggedInAndVerified(): Boolean {
+        val current = auth.currentUser ?: return false
+        runCatching { current.reload().await() }   // ignore failure when offline
+        return auth.currentUser?.isEmailVerified == true
     }
 
     fun logout() = auth.signOut()
