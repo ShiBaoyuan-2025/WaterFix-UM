@@ -44,7 +44,7 @@ users/{uid}                     # uid = Firebase Auth UID
 ```
 
 Passwords are managed by Firebase Authentication and are **never** written to Firestore.
-Roles are read from Firestore (trusted source), never from client input.
+Roles are read from Firestore, never from client input.
 
 ## Build & run
 
