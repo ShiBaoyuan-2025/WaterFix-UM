@@ -2,20 +2,27 @@ package com.um.waterfix.m4_map
 
 import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import coil.load
 import com.google.firebase.firestore.FirebaseFirestore
 import com.um.waterfix.R
+import com.um.waterfix.data.UserRepository
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 
 class TrackingActivity : AppCompatActivity() {
 
     private val db = FirebaseFirestore.getInstance()
+    private val userRepo = UserRepository()
+    private var lastStatus: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,6 +35,16 @@ class TrackingActivity : AppCompatActivity() {
         val tvStatus = findViewById<TextView>(R.id.tvStatusBadge)
         val tvMeta = findViewById<TextView>(R.id.tvMeta)
         val tvDesc = findViewById<TextView>(R.id.tvDescription)
+        val staffControls = findViewById<LinearLayout>(R.id.layoutStaffControls)
+
+        // 默认隐藏按钮，查到是管理员或 JPPHB 才显示
+        staffControls.visibility = View.GONE
+        lifecycleScope.launch {
+            val role = userRepo.getCurrentProfile()?.role ?: "student"
+            if (role == "jpphb" || role == "admin") {
+                staffControls.visibility = View.VISIBLE
+            }
+        }
 
         db.collection("reports").document(reportId).addSnapshotListener { doc, _ ->
             if (doc == null || !doc.exists()) return@addSnapshotListener
@@ -53,6 +70,12 @@ class TrackingActivity : AppCompatActivity() {
             tvMeta.text = "Severity: $severity  |  Reported: $time"
             tvDesc.text = desc
             if (!imageUrl.isNullOrEmpty()) ivPhoto.load(imageUrl)
+
+            // 状态变化时弹顶部通知
+            if (lastStatus != null && lastStatus != status) {
+                NotificationHelper.showStatusUpdate(this, category, status)
+            }
+            lastStatus = status
         }
 
         findViewById<Button>(R.id.btnPending).setOnClickListener { updateStatus(reportId, "Pending") }
