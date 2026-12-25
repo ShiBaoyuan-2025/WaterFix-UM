@@ -5,9 +5,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.net.Uri
 import android.os.Looper
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
@@ -81,6 +83,93 @@ class CameraHelper(
 
         cameraProvider = provider
         imageCapture = capture
+    }
+
+    fun capturePhotoBytes(
+        onSuccess: (ByteArray, Bitmap) -> Unit,
+        onError: (Throwable) -> Unit
+    ) {
+        val capture = imageCapture
+        if (capture == null) {
+            runOnMain { onError(IllegalStateException("Camera is not initialized.")) }
+            return
+        }
+
+        val tempFile: File = try {
+            File.createTempFile("capture_", ".jpg", context.cacheDir)
+        } catch (t: Throwable) {
+            runOnMain { onError(t) }
+            return
+        }
+
+        val outputOptions = ImageCapture.OutputFileOptions.Builder(tempFile).build()
+        try {
+            capture.takePicture(
+                outputOptions,
+                mainExecutor,
+                object : ImageCapture.OnImageSavedCallback {
+                    override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                        try {
+                            processingExecutor.execute {
+                                try {
+                                    val (bytes, bitmap) = processImageFile(tempFile)
+                                    runOnMain { onSuccess(bytes, bitmap) }
+                                } catch (t: Throwable) {
+                                    runOnMain { onError(t) }
+                                } finally {
+                                    tempFile.delete()
+                                }
+                            }
+                        } catch (t: Throwable) {
+                            tempFile.delete()
+                            runOnMain { onError(t) }
+                        }
+                    }
+
+                    override fun onError(exception: ImageCaptureException) {
+                        tempFile.delete()
+                        runOnMain { onError(exception) }
+                    }
+                }
+            )
+        } catch (t: Throwable) {
+            tempFile.delete()
+            runOnMain { onError(t) }
+        }
+    }
+
+    fun loadAndCompressUri(uri: Uri): Pair<ByteArray, Bitmap> {
+        val resolver = context.contentResolver
+
+        val orientation = try {
+            resolver.openInputStream(uri)?.use { readExifOrientation(it) }
+                ?: ExifInterface.ORIENTATION_NORMAL
+        } catch (_: Exception) {
+            ExifInterface.ORIENTATION_NORMAL
+        }
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val boundsStream = resolver.openInputStream(uri)
+            ?: throw IOException("Unable to open image: $uri")
+        boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            throw IOException("Unable to decode image dimensions: $uri")
+        }
+
+        val decodeOptions = BitmapFactory.Options().apply {
+            inSampleSize = calculateInSampleSize(
+                bounds.outWidth,
+                bounds.outHeight,
+                Constants.MAX_IMAGE_DIMENSION_PX
+            )
+        }
+        val decodeStream = resolver.openInputStream(uri)
+            ?: throw IOException("Unable to open image: $uri")
+        val decoded = decodeStream.use {
+            BitmapFactory.decodeStream(it, null, decodeOptions)
+        } ?: throw IOException("Unable to decode image: $uri")
+
+        return finalizeImage(decoded, orientation)
     }
 
     fun shutdown() {
