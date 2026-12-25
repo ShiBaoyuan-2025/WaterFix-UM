@@ -1,7 +1,9 @@
+
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
@@ -9,7 +11,9 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
 
     <application
         android:name=".WaterFixApp"
@@ -20,22 +24,53 @@
         android:theme="@style/Theme.WaterFix"
         tools:targetApi="35">
 
+        <!-- M1: Authentication -->
         <activity
             android:name=".m1_auth.LoginActivity"
-            android:exported="true" />
-        <activity android:name=".m1_auth.RegisterActivity" android:exported="false" />
-        <activity android:name=".m1_auth.RoleRouterActivity" android:exported="false" />
-        <activity android:name=".m1_auth.StudentHomeActivity" android:exported="false" />
-        <activity android:name=".m5_admin.AdminHomeActivity" android:exported="false" />
+            android:exported="false" />
+
+        <activity
+            android:name=".m1_auth.ProfileActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".m1_auth.RegisterActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".m1_auth.RoleRouterActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".m1_auth.StudentHomeActivity"
+            android:exported="false" />
+
+        <!-- M5: Admin Dashboard -->
+        <activity
+            android:name=".m5_admin.AdminHomeActivity"
+            android:exported="false" />
+
+        <!-- M4: Map and Tracking -->
         <activity
             android:name=".m4_map.MapActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".m4_map.TrackingActivity"
+            android:exported="false" />
+
+        <!-- M3: AI Image Classification TEST LAUNCHER -->
+        <activity
+            android:name=".m3_ai.ImageClassificationActivity"
             android:exported="true">
+
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
         </activity>
-        <activity android:name=".m4_map.TrackingActivity" android:exported="false" />
+
     </application>
 
 </manifest>
