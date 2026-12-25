@@ -1,0 +1,51 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isStaff() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['jpphb', 'admin'];
+    }
+
+    // A user may read/write their own profile; JPPHB/admin may read all.
+    // NOTE: role is written only at registration from the server-verified
+    // registration flow. In production, move role assignment to a trusted
+    // backend/Admin SDK so clients cannot escalate privileges.
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isStaff());
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update, delete: if false;
+    }
+
+    // Water facility reports (M2).
+    // Any signed-in user can read reports; students may only create reports
+    // owned by themselves, starting in "Pending" with a plausible payload.
+    // Status changes and other edits are reserved for JPPHB/admin staff, and
+    // reports are never deleted by clients.
+    match /reports/{reportId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.category is string
+        && request.resource.data.category.size() > 0
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10
+        && request.resource.data.description.size() <= 500
+        && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180;
+
+      allow update: if isStaff();
+      allow delete: if false;
+    }
+  }
+}
