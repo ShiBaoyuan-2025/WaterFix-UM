@@ -80,6 +80,6 @@ app/src/main/java/com/um/waterfix/
 
 - [x] M1 Authentication & roles
 - [ ] M2 Water facility reporting (GPS + photo upload)
-- [ ] M3 AI image classification (Gemini)
+- [x] M3 AI image classification (Gemini)
 - [ ] M4 Issue tracking & map
 - [ ] M5 Admin & maintenance dashboard
