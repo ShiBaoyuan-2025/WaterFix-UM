@@ -8,10 +8,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.um.waterfix.R
 import com.um.waterfix.data.UserRepository
-import com.um.waterfix.m1_auth.LoginActivity
+import com.um.waterfix.m2_report.ReportFormActivity
+import com.um.waterfix.m4_map.MapActivity
 import kotlinx.coroutines.launch
 
-/** Placeholder student/staff home. M2 reporting module will be built here next. */
+/** Student/staff home with entry points to M2 fault reporting and the campus map. */
 class StudentHomeActivity : AppCompatActivity() {
 
     private val repo = UserRepository()
@@ -28,6 +29,15 @@ class StudentHomeActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.textModuleHint).text =
             getString(R.string.student_placeholder)
+
+        findViewById<Button>(R.id.buttonReportFault).setOnClickListener {
+            startActivity(Intent(this, ReportFormActivity::class.java))
+        }
+
+        findViewById<Button>(R.id.buttonOpenMap).setOnClickListener {
+            startActivity(Intent(this, MapActivity::class.java))
+        }
+
         findViewById<Button>(R.id.buttonLogout).setOnClickListener {
             repo.logout()
             startActivity(Intent(this, LoginActivity::class.java))

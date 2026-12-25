@@ -22,10 +22,63 @@
     <string name="action_logout">Log out</string>
 
     <string name="welcome">Welcome, %1$s (%2$s)</string>
-    <string name="student_placeholder">Student / staff home.\nM2 reporting module will be added here.</string>
+    <string name="student_placeholder">Report water facility faults and track their status.\nUse Report a Water Fault to get started.</string>
     <string name="admin_placeholder">JPPHB / admin dashboard.\nM5 maintenance dashboard will be added here.</string>
+
+    <!-- Home actions (M2 reporting & map) -->
+    <string name="action_report_fault">Report a Water Fault</string>
+    <string name="action_open_map">Open Campus Map</string>
 
     <string name="register_success">Account created successfully</string>
     <string name="error_fill_all">Please fill in all fields</string>
     <string name="error_password_short">Password must be at least 6 characters</string>
+
+    <!-- Module 2: Water Facility Reporting -->
+    <string name="m2_report_title">Report a Water Fault</string>
+    <string name="m2_report_subtitle">Help UM facilities respond faster. Add a photo and your GPS location, then describe the water facility issue.</string>
+
+    <string name="m2_section_photo">Photo Evidence</string>
+    <string name="m2_photo_helper">Take a clear photo of the fault or pick an existing image from your gallery.</string>
+    <string name="m2_photo_preview_desc">Selected fault photo preview</string>
+    <string name="m2_action_open_camera">Open Camera</string>
+    <string name="m2_action_capture_photo">Capture Photo</string>
+    <string name="m2_action_pick_gallery">Pick from Gallery</string>
+    <string name="m2_action_retake_photo">Retake Photo</string>
+    <string name="m2_error_camera_permission">Camera permission is required to take a photo. You can still pick one from the gallery.</string>
+    <string name="m2_error_camera_preview">Unable to start camera: %1$s</string>
+    <string name="m2_error_capture">Photo capture failed: %1$s</string>
+    <string name="m2_error_gallery">Could not load the selected image: %1$s</string>
+    <string name="m2_unknown_error">Unknown error</string>
+
+    <string name="m2_section_location">GPS Location</string>
+    <string name="m2_location_initial">Tap Refresh GPS Location to detect where you are.</string>
+    <string name="m2_location_loading">Getting your current location…</string>
+    <string name="m2_location_format">%1$.6f, %2$.6f\nAccuracy: ±%3$.1f m · %4$.0f m from UM center</string>
+    <string name="m2_location_format_no_accuracy">%1$.6f, %2$.6f\nAccuracy: unavailable · %3$.0f m from UM center</string>
+    <string name="m2_location_disabled">Location services are turned off. Enable GPS, then tap Refresh GPS Location.</string>
+    <string name="m2_location_permission_denied">Location permission denied. Allow location access, then tap Refresh GPS Location.</string>
+    <string name="m2_location_error">Unable to get your location: %1$s</string>
+    <string name="m2_location_timeout">Location request timed out. Move to an open area and try again.</string>
+    <string name="m2_location_unavailable_badge">UM campus check: location unavailable</string>
+    <string name="m2_location_checking_badge">UM campus check: checking…</string>
+    <string name="m2_badge_inside_campus">✓ Inside UM campus</string>
+    <string name="m2_badge_outside_campus">⚠ Outside UM campus — please double-check the pin location</string>
+    <string name="m2_action_refresh_location">Refresh GPS Location</string>
+
+    <string name="m2_section_details">Fault Details</string>
+    <string name="m2_hint_title">Short title (e.g. leaking pipe near library)</string>
+    <string name="m2_hint_category">Category</string>
+    <string name="m2_hint_severity">Severity</string>
+    <string name="m2_hint_location_name">Building / landmark / floor (optional)</string>
+    <string name="m2_hint_description">Describe the issue (at least 10 characters)</string>
+
+    <string name="m2_action_submit">Submit Report</string>
+    <string name="m2_action_submitting">Submitting…</string>
+    <string name="m2_submit_preparing">Preparing your report…</string>
+    <string name="m2_submit_progress">Uploading report… %1$d%%</string>
+    <string name="m2_submit_success">Report submitted successfully!</string>
+    <string name="m2_submit_error">Submission failed: %1$s</string>
+    <string name="m2_error_not_signed_in">You are not signed in. Please log in to submit a report.</string>
+    <string name="m2_error_profile_missing">Could not load your profile. Please log in again.</string>
+    <string name="m2_validation_fix_errors">Please fix the highlighted fields.</string>
 </resources>
