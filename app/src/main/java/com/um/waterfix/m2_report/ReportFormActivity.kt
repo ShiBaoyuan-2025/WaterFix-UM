@@ -1,6 +1,10 @@
 package com.um.waterfix.m2_report
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.ArrayAdapter
@@ -10,7 +14,9 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputEditText
@@ -19,6 +25,10 @@ import com.um.waterfix.R
 import com.um.waterfix.core.Constants
 import com.um.waterfix.data.ReportRepository
 import com.um.waterfix.data.UserRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * M2 Report Form: captures a photo (CameraX or gallery), GPS location with a UM campus
@@ -73,6 +83,15 @@ class ReportFormActivity : AppCompatActivity() {
 
     private var defaultLocationTextColors: ColorStateList? = null
     private var defaultSubmitTextColors: ColorStateList? = null
+
+    private val cameraPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                startCameraPreview()
+            } else {
+                showPhotoError(getString(R.string.m2_error_camera_permission))
+            }
+        }
 
     private val galleryLauncher =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -189,6 +208,158 @@ class ReportFormActivity : AppCompatActivity() {
         etTitle.doAfterTextChanged { tilTitle.error = null }
         etLocationName.doAfterTextChanged { tilLocationName.error = null }
         etDescription.doAfterTextChanged { tilDescription.error = null }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Photo capture / gallery
+    // ---------------------------------------------------------------------------------------------
+
+    private fun hasCameraPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun onCameraButtonClicked() {
+        if (isPreviewing) {
+            capturePhoto()
+        } else {
+            startCameraPreview()
+        }
+    }
+
+    private fun startCameraPreview() {
+        if (!hasCameraPermission()) {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            return
+        }
+
+        // Entering preview mode: clear any previously selected photo.
+        pendingImageBytes = null
+        ivPhotoPreview.setImageDrawable(null)
+        ivPhotoPreview.visibility = View.GONE
+        previewView.visibility = View.VISIBLE
+        photoContainer.visibility = View.VISIBLE
+        tvPhotoError.visibility = View.GONE
+        btnRetakePhoto.visibility = View.GONE
+        btnCapturePhoto.isEnabled = true
+        btnCapturePhoto.text = getString(R.string.m2_action_capture_photo)
+        isPreviewing = true
+
+        try {
+            cameraHelper.startPreview(previewView) { error ->
+                runOnUiThread {
+                    isPreviewing = false
+                    previewView.visibility = View.GONE
+                    photoContainer.visibility = View.GONE
+                    btnCapturePhoto.text = getString(R.string.m2_action_open_camera)
+                    btnRetakePhoto.visibility = View.GONE
+                    showPhotoError(
+                        getString(
+                            R.string.m2_error_camera_preview,
+                            error.message ?: getString(R.string.m2_unknown_error)
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            isPreviewing = false
+            previewView.visibility = View.GONE
+            photoContainer.visibility = View.GONE
+            btnCapturePhoto.text = getString(R.string.m2_action_open_camera)
+            showPhotoError(
+                getString(
+                    R.string.m2_error_camera_preview,
+                    e.message ?: getString(R.string.m2_unknown_error)
+                )
+            )
+        }
+    }
+
+    private fun capturePhoto() {
+        if (!hasCameraPermission()) {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            return
+        }
+        if (!isPreviewing) {
+            startCameraPreview()
+            return
+        }
+
+        btnCapturePhoto.isEnabled = false
+        try {
+            cameraHelper.capturePhotoBytes(
+                onSuccess = { bytes, bitmap ->
+                    runOnUiThread {
+                        btnCapturePhoto.isEnabled = true
+                        pendingImageBytes = bytes
+                        showCapturedPhoto(bitmap)
+                    }
+                },
+                onError = { error ->
+                    runOnUiThread {
+                        btnCapturePhoto.isEnabled = true
+                        showPhotoError(
+                            getString(
+                                R.string.m2_error_capture,
+                                error.message ?: getString(R.string.m2_unknown_error)
+                            )
+                        )
+                    }
+                }
+            )
+        } catch (e: Exception) {
+            btnCapturePhoto.isEnabled = true
+            showPhotoError(
+                getString(
+                    R.string.m2_error_capture,
+                    e.message ?: getString(R.string.m2_unknown_error)
+                )
+            )
+        }
+    }
+
+    private fun showCapturedPhoto(bitmap: Bitmap) {
+        isPreviewing = false
+        previewView.visibility = View.GONE
+        photoContainer.visibility = View.VISIBLE
+        ivPhotoPreview.visibility = View.VISIBLE
+        ivPhotoPreview.setImageBitmap(bitmap)
+        tvPhotoError.visibility = View.GONE
+        btnCapturePhoto.text = getString(R.string.m2_action_open_camera)
+        btnCapturePhoto.isEnabled = true
+        btnRetakePhoto.visibility = View.VISIBLE
+    }
+
+    private fun loadGalleryPhoto(uri: Uri) {
+        tvPhotoError.visibility = View.GONE
+        btnPickGallery.isEnabled = false
+        btnCapturePhoto.isEnabled = false
+
+        lifecycleScope.launch {
+            try {
+                val (bytes, bitmap) = withContext(Dispatchers.IO) {
+                    cameraHelper.loadAndCompressUri(uri)
+                }
+                pendingImageBytes = bytes
+                showCapturedPhoto(bitmap)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showPhotoError(
+                    getString(
+                        R.string.m2_error_gallery,
+                        e.message ?: getString(R.string.m2_unknown_error)
+                    )
+                )
+            } finally {
+                btnPickGallery.isEnabled = !isSubmitting
+                btnCapturePhoto.isEnabled = !isSubmitting
+            }
+        }
+    }
+
+    private fun showPhotoError(message: String) {
+        tvPhotoError.text = message
+        tvPhotoError.visibility = View.VISIBLE
     }
 
     private companion object {
