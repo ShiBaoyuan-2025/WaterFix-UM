@@ -36,6 +36,10 @@
             </intent-filter>
         </activity>
         <activity android:name=".m4_map.TrackingActivity" android:exported="false" />
+        <activity
+            android:name=".m2_report.ReportFormActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 
 </manifest>

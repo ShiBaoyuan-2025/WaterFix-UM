@@ -1,4 +1,199 @@
 package com.um.waterfix.m2_report
 
-// Placeholder: report form (M2).
-class ReportFormActivity
+import android.content.res.ColorStateList
+import android.os.Bundle
+import android.view.View
+import android.widget.ArrayAdapter
+import android.widget.AutoCompleteTextView
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.view.PreviewView
+import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
+import com.um.waterfix.R
+import com.um.waterfix.core.Constants
+import com.um.waterfix.data.ReportRepository
+import com.um.waterfix.data.UserRepository
+
+/**
+ * M2 Report Form: captures a photo (CameraX or gallery), GPS location with a UM campus
+ * perimeter check, and fault details, then uploads the report and opens live tracking.
+ */
+class ReportFormActivity : AppCompatActivity() {
+
+    private val userRepository = UserRepository()
+    private val reportRepository = ReportRepository()
+
+    private lateinit var locationHelper: LocationHelper
+    private lateinit var cameraHelper: CameraHelper
+
+    // Views
+    private lateinit var photoContainer: View
+    private lateinit var previewView: PreviewView
+    private lateinit var ivPhotoPreview: ImageView
+    private lateinit var tvPhotoError: TextView
+    private lateinit var btnCapturePhoto: MaterialButton
+    private lateinit var btnPickGallery: MaterialButton
+    private lateinit var btnRetakePhoto: MaterialButton
+
+    private lateinit var tvLocationStatus: TextView
+    private lateinit var tvCampusBadge: TextView
+    private lateinit var btnRefreshLocation: MaterialButton
+
+    private lateinit var tilTitle: TextInputLayout
+    private lateinit var etTitle: TextInputEditText
+    private lateinit var tilCategory: TextInputLayout
+    private lateinit var actvCategory: AutoCompleteTextView
+    private lateinit var tilSeverity: TextInputLayout
+    private lateinit var actvSeverity: AutoCompleteTextView
+    private lateinit var tilLocationName: TextInputLayout
+    private lateinit var etLocationName: TextInputEditText
+    private lateinit var tilDescription: TextInputLayout
+    private lateinit var etDescription: TextInputEditText
+
+    private lateinit var progressUpload: LinearProgressIndicator
+    private lateinit var tvSubmitStatus: TextView
+    private lateinit var btnSubmitReport: MaterialButton
+
+    // State
+    private var pendingImageBytes: ByteArray? = null
+    private var isPreviewing = false
+    private var isSubmitting = false
+    private var isFetchingLocation = false
+
+    private var capturedLatitude: Double? = null
+    private var capturedLongitude: Double? = null
+    private var capturedAccuracy: Double? = null
+    private var capturedWithinCampus: Boolean? = null
+
+    private var defaultLocationTextColors: ColorStateList? = null
+    private var defaultSubmitTextColors: ColorStateList? = null
+
+    private val galleryLauncher =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) {
+                loadGalleryPhoto(uri)
+            }
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_report_form)
+
+        bindViews()
+        defaultLocationTextColors = tvLocationStatus.textColors
+        defaultSubmitTextColors = tvSubmitStatus.textColors
+
+        locationHelper = LocationHelper(this)
+        cameraHelper = CameraHelper(this, this)
+
+        setupDropdowns()
+        setupListeners()
+        styleCampusBadge(getString(R.string.m2_location_unavailable_badge), BADGE_UNAVAILABLE)
+
+        // Automatically check / request location permission, or fetch immediately if granted.
+        if (locationHelper.hasLocationPermission()) {
+            fetchCurrentLocation()
+        } else {
+            requestLocationPermission()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // If the user grants location permission from system settings and returns, fetch now.
+        if (::locationHelper.isInitialized &&
+            locationHelper.hasLocationPermission() &&
+            capturedLatitude == null &&
+            !isFetchingLocation
+        ) {
+            fetchCurrentLocation()
+        }
+    }
+
+    override fun onDestroy() {
+        if (::cameraHelper.isInitialized) {
+            cameraHelper.shutdown()
+        }
+        super.onDestroy()
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Setup
+    // ---------------------------------------------------------------------------------------------
+
+    private fun bindViews() {
+        photoContainer = findViewById(R.id.photoContainer)
+        previewView = findViewById(R.id.previewView)
+        ivPhotoPreview = findViewById(R.id.ivPhotoPreview)
+        tvPhotoError = findViewById(R.id.tvPhotoError)
+        btnCapturePhoto = findViewById(R.id.btnCapturePhoto)
+        btnPickGallery = findViewById(R.id.btnPickGallery)
+        btnRetakePhoto = findViewById(R.id.btnRetakePhoto)
+
+        tvLocationStatus = findViewById(R.id.tvLocationStatus)
+        tvCampusBadge = findViewById(R.id.tvCampusBadge)
+        btnRefreshLocation = findViewById(R.id.btnRefreshLocation)
+
+        tilTitle = findViewById(R.id.tilTitle)
+        etTitle = findViewById(R.id.etTitle)
+        tilCategory = findViewById(R.id.tilCategory)
+        actvCategory = findViewById(R.id.actvCategory)
+        tilSeverity = findViewById(R.id.tilSeverity)
+        actvSeverity = findViewById(R.id.actvSeverity)
+        tilLocationName = findViewById(R.id.tilLocationName)
+        etLocationName = findViewById(R.id.etLocationName)
+        tilDescription = findViewById(R.id.tilDescription)
+        etDescription = findViewById(R.id.etDescription)
+
+        progressUpload = findViewById(R.id.progressUpload)
+        tvSubmitStatus = findViewById(R.id.tvSubmitStatus)
+        btnSubmitReport = findViewById(R.id.btnSubmitReport)
+    }
+
+    private fun setupDropdowns() {
+        val categoryAdapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_list_item_1,
+            Constants.REPORT_CATEGORIES.toList()
+        )
+        actvCategory.setAdapter(categoryAdapter)
+        actvCategory.threshold = 0
+        actvCategory.setOnClickListener { actvCategory.showDropDown() }
+        actvCategory.setOnItemClickListener { _, _, _, _ -> tilCategory.error = null }
+
+        val severityAdapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_list_item_1,
+            Constants.REPORT_SEVERITIES.toList()
+        )
+        actvSeverity.setAdapter(severityAdapter)
+        actvSeverity.threshold = 0
+        actvSeverity.setOnClickListener { actvSeverity.showDropDown() }
+        actvSeverity.setText(Constants.SEVERITY_MEDIUM, false)
+        actvSeverity.setOnItemClickListener { _, _, _, _ -> tilSeverity.error = null }
+    }
+
+    private fun setupListeners() {
+        btnSubmitReport.setOnClickListener { submitReport() }
+        btnCapturePhoto.setOnClickListener { onCameraButtonClicked() }
+        btnRetakePhoto.setOnClickListener { startCameraPreview() }
+        btnPickGallery.setOnClickListener { galleryLauncher.launch("image/*") }
+        btnRefreshLocation.setOnClickListener { requestLocationPermission() }
+
+        etTitle.doAfterTextChanged { tilTitle.error = null }
+        etLocationName.doAfterTextChanged { tilLocationName.error = null }
+        etDescription.doAfterTextChanged { tilDescription.error = null }
+    }
+
+    private companion object {
+        const val BADGE_INSIDE = 0xFF2E7D32.toInt()
+        const val BADGE_OUTSIDE = 0xFFF57C00.toInt()
+        const val BADGE_UNAVAILABLE = 0xFF757575.toInt()
+    }
+}
