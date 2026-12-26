@@ -28,6 +28,7 @@ class StatisticsFragment : Fragment() {
     private var pieChartStatus: PieChart? = null
     private var barChartCategory: BarChart? = null
     private var textResolutionRate: TextView? = null
+    private var textAvgRepairTime: TextView? = null
     private var textEmptyStats: TextView? = null
     private var latestReports: List<WaterReport> = emptyList()
 
@@ -44,6 +45,7 @@ class StatisticsFragment : Fragment() {
         pieChartStatus = view.findViewById(R.id.pieChartStatus)
         barChartCategory = view.findViewById(R.id.barChartCategory)
         textResolutionRate = view.findViewById(R.id.textResolutionRate)
+        textAvgRepairTime = view.findViewById(R.id.textAvgRepairTime)
         textEmptyStats = view.findViewById(R.id.textEmptyStats)
 
         setupPieChart()
@@ -100,6 +102,7 @@ class StatisticsFragment : Fragment() {
             pie.visibility = View.GONE
             bar.visibility = View.GONE
             rateView.text = "Resolution rate: 0%"
+            textAvgRepairTime?.text = "Average repair time: —"
             return
         }
 
@@ -113,6 +116,17 @@ class StatisticsFragment : Fragment() {
 
         val rate = (resolved * 100) / reports.size
         rateView.text = "Resolution rate: $rate% ($resolved of ${reports.size} resolved)"
+
+        // FR 5.2: periodic statistics — average time from report creation to resolution.
+        val repairDurations = reports
+            .filter { it.status == WaterReport.STATUS_RESOLVED && it.resolvedAt != null && it.createdAt > 0L }
+            .map { (it.resolvedAt!! - it.createdAt).coerceAtLeast(0L) }
+        textAvgRepairTime?.text = if (repairDurations.isEmpty()) {
+            "Average repair time: — (no resolved reports with timestamps)"
+        } else {
+            val avgMs = repairDurations.average().toLong()
+            "Average repair time: ${formatDuration(avgMs)} (${repairDurations.size} resolved)"
+        }
 
         val pieEntries = mutableListOf<PieEntry>()
         val pieColors = mutableListOf<Int>()
@@ -157,6 +171,15 @@ class StatisticsFragment : Fragment() {
         bar.invalidate()
     }
 
+    private fun formatDuration(millis: Long): String {
+        val minutes = millis / 60_000.0
+        return when {
+            minutes >= 60.0 -> String.format(java.util.Locale.getDefault(), "%.1f h", minutes / 60.0)
+            minutes >= 1.0 -> String.format(java.util.Locale.getDefault(), "%.0f min", minutes)
+            else -> "${millis / 1000}s"
+        }
+    }
+
     private val intValueFormatter = object : ValueFormatter() {
         override fun getFormattedValue(value: Float): String = value.toInt().toString()
     }
@@ -166,6 +189,7 @@ class StatisticsFragment : Fragment() {
         pieChartStatus = null
         barChartCategory = null
         textResolutionRate = null
+        textAvgRepairTime = null
         textEmptyStats = null
     }
 }

@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.um.waterfix.R
+import com.um.waterfix.core.Constants
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -48,12 +49,12 @@ class ReportAdapter(
             } else {
                 "Unassigned"
             }
-            textPriority.text = "${report.priority} Priority"
+            textPriority.text = "${report.severity.ifBlank { Constants.SEVERITY_MEDIUM }} Severity"
             textDate.text = formatDate(report.createdAt)
 
             textStatus.text = report.status
             textStatus.background = makePillDrawable(statusColor(report.status))
-            textPriority.setTextColor(priorityColor(report.priority))
+            textPriority.setTextColor(severityColor(report.severity))
 
             itemView.setOnClickListener { onItemClick(report) }
         }
@@ -71,10 +72,11 @@ class ReportAdapter(
             else -> Color.parseColor("#616161")
         }
 
-        private fun priorityColor(priority: String): Int = when (priority) {
-            WaterReport.PRIORITY_HIGH -> Color.parseColor("#C62828")
-            WaterReport.PRIORITY_MEDIUM -> Color.parseColor("#EF6C00")
-            WaterReport.PRIORITY_LOW -> Color.parseColor("#2E7D32")
+        private fun severityColor(severity: String): Int = when (severity) {
+            Constants.SEVERITY_CRITICAL -> Color.parseColor("#6A1B9A")
+            Constants.SEVERITY_HIGH -> Color.parseColor("#C62828")
+            Constants.SEVERITY_MEDIUM -> Color.parseColor("#EF6C00")
+            Constants.SEVERITY_LOW -> Color.parseColor("#2E7D32")
             else -> Color.parseColor("#616161")
         }
 

@@ -23,8 +23,10 @@ import com.google.android.material.chip.ChipGroup
 import com.google.android.material.tabs.TabLayout
 import com.google.firebase.firestore.ListenerRegistration
 import com.um.waterfix.R
+import com.um.waterfix.core.Constants
 import com.um.waterfix.data.UserRepository
 import com.um.waterfix.m1_auth.LoginActivity
+import com.um.waterfix.m4_map.MapActivity
 import kotlinx.coroutines.launch
 
 /**
@@ -42,6 +44,7 @@ class AdminHomeActivity : AppCompatActivity() {
     private var allReports: List<WaterReport> = emptyList()
     private var selectedStatusFilter: String = FILTER_ALL
     private var searchQuery: String = ""
+    private var sortByLocation: Boolean = false
 
     private lateinit var textTotalCount: TextView
     private lateinit var textPendingCount: TextView
@@ -86,6 +89,10 @@ class AdminHomeActivity : AppCompatActivity() {
             userRepo.logout()
             startActivity(Intent(this, LoginActivity::class.java))
             finish()
+        }
+
+        findViewById<Button>(R.id.buttonOpenMap).setOnClickListener {
+            startActivity(Intent(this, MapActivity::class.java))
         }
 
         buttonSeedData.setOnClickListener {
@@ -155,6 +162,18 @@ class AdminHomeActivity : AppCompatActivity() {
             }
             applyFilters()
         }
+
+        findViewById<Button>(R.id.buttonSortReports).setOnClickListener {
+            sortByLocation = !sortByLocation
+            updateSortButtonLabel()
+            applyFilters()
+        }
+        updateSortButtonLabel()
+    }
+
+    private fun updateSortButtonLabel() {
+        findViewById<Button>(R.id.buttonSortReports).text =
+            if (sortByLocation) "Sort: Location → Severity" else "Sort: Severity → Location"
     }
 
     private fun startListeningReports() {
@@ -196,10 +215,29 @@ class AdminHomeActivity : AppCompatActivity() {
                 report.assignedTo.contains(searchQuery, ignoreCase = true)
 
             matchesStatus && matchesQuery
-        }
+        }.sortedWith(
+            // FR 5.1: reports can be ordered by severity and location.
+            if (sortByLocation) {
+                compareBy<WaterReport> { it.locationName.ifBlank { "zzzz" }.lowercase() }
+                    .thenBy { severityRank(it.severity) }
+                    .thenByDescending { it.createdAt }
+            } else {
+                compareBy<WaterReport> { severityRank(it.severity) }
+                    .thenBy { it.locationName.ifBlank { "zzzz" }.lowercase() }
+                    .thenByDescending { it.createdAt }
+            }
+        )
 
         reportAdapter.submitList(filtered)
         textEmptyReports.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun severityRank(severity: String): Int = when (severity) {
+        Constants.SEVERITY_CRITICAL -> 0
+        Constants.SEVERITY_HIGH -> 1
+        Constants.SEVERITY_MEDIUM -> 2
+        Constants.SEVERITY_LOW -> 3
+        else -> 4
     }
 
     private fun showManageDialog(report: WaterReport) {
@@ -217,7 +255,8 @@ class AdminHomeActivity : AppCompatActivity() {
         textDetails.text = buildString {
             append("Category: ${report.category}\n")
             append("Location: ${report.locationName.ifBlank { "Unknown" }}\n")
-            append("Reported by: ${report.reportedBy.ifBlank { "Anonymous" }}")
+            append("Reported by: ${report.userName.ifBlank { report.userId }.ifBlank { "Anonymous" }}")
+            append("\nSeverity: ${report.severity.ifBlank { Constants.SEVERITY_MEDIUM }}")
             if (report.description.isNotBlank()) {
                 append("\nDetails: ${report.description}")
             }
@@ -248,10 +287,10 @@ class AdminHomeActivity : AppCompatActivity() {
         spinnerPriority.adapter = ArrayAdapter(
             this,
             android.R.layout.simple_spinner_dropdown_item,
-            WaterReport.ALL_PRIORITIES
+            WaterReport.ALL_SEVERITIES
         )
         spinnerPriority.setSelection(
-            WaterReport.ALL_PRIORITIES.indexOf(report.priority).coerceAtLeast(1)
+            WaterReport.ALL_SEVERITIES.indexOf(report.severity).coerceAtLeast(1)
         )
 
         editAssignedTo.setText(report.assignedTo)
@@ -263,7 +302,7 @@ class AdminHomeActivity : AppCompatActivity() {
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ ->
                 val newStatus = spinnerStatus.selectedItem.toString()
-                val newPriority = spinnerPriority.selectedItem.toString()
+                val newSeverity = spinnerPriority.selectedItem.toString()
                 val newAssignee = editAssignedTo.text.toString()
                 val newNotes = editAdminNotes.text.toString()
 
@@ -272,7 +311,7 @@ class AdminHomeActivity : AppCompatActivity() {
                         reportRepo.updateReport(
                             reportId = report.id,
                             status = newStatus,
-                            priority = newPriority,
+                            severity = newSeverity,
                             assignedTo = newAssignee,
                             adminNotes = newNotes
                         )

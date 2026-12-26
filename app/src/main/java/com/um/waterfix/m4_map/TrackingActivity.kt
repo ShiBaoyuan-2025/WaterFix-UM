@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import coil.load
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.um.waterfix.R
 import com.um.waterfix.data.UserRepository
@@ -84,8 +85,20 @@ class TrackingActivity : AppCompatActivity() {
     }
 
     private fun updateStatus(reportId: String, newStatus: String) {
+        val now = System.currentTimeMillis()
+        val updates = mutableMapOf<String, Any>(
+            "status" to newStatus,
+            "updatedAt" to now
+        )
+        if (newStatus == "Resolved") {
+            updates["resolvedAt"] = now
+        } else {
+            // Moving a resolved report back to Pending/In Progress must clear the
+            // resolution time so repair-duration statistics stay correct.
+            updates["resolvedAt"] = FieldValue.delete()
+        }
         db.collection("reports").document(reportId)
-            .update("status", newStatus)
+            .update(updates)
             .addOnSuccessListener {
                 Toast.makeText(this, "Status updated to $newStatus", Toast.LENGTH_SHORT).show()
             }
