@@ -59,4 +59,10 @@
         android:layout_marginTop="24dp"
         android:text="@string/action_logout" />
 
+    <Button
+        android:id="@+id/buttonProfile"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/button_edit_profile" />
+
 </LinearLayout>

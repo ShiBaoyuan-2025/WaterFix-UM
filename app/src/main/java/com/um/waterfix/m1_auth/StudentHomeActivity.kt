@@ -22,12 +22,6 @@ class StudentHomeActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_home)
 
-        lifecycleScope.launch {
-            val profile = repo.getCurrentProfile()
-            findViewById<TextView>(R.id.textWelcome).text =
-                getString(R.string.welcome, profile?.name ?: "User", profile?.role ?: "student")
-        }
-
         findViewById<TextView>(R.id.textModuleHint).text =
             getString(R.string.student_placeholder)
 
@@ -43,10 +37,32 @@ class StudentHomeActivity : AppCompatActivity() {
             startActivity(Intent(this, MyReportsActivity::class.java))
         }
 
+        findViewById<Button>(R.id.buttonProfile).setOnClickListener {
+            startActivity(Intent(this, ProfileActivity::class.java))
+        }
+
         findViewById<Button>(R.id.buttonLogout).setOnClickListener {
             repo.logout()
             startActivity(Intent(this, LoginActivity::class.java))
             finish()
+        }
+    }
+
+    // Reload the welcome text every time we return, so a name edit shows up.
+    override fun onResume() {
+        super.onResume()
+        loadWelcome()
+    }
+
+    private fun loadWelcome() {
+        lifecycleScope.launch {
+            try {
+                val profile = repo.getCurrentProfile()
+                findViewById<TextView>(R.id.textWelcome).text =
+                    getString(R.string.welcome, profile?.name ?: "User", profile?.role ?: "student")
+            } catch (e: Exception) {
+                // keep the previous text if loading fails (e.g. offline)
+            }
         }
     }
 }

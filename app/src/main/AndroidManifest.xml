@@ -30,6 +30,7 @@
         </activity>
         <activity android:name=".m1_auth.RegisterActivity" android:exported="false" />
         <activity android:name=".m1_auth.RoleRouterActivity" android:exported="false" />
+        <activity android:name=".m1_auth.ProfileActivity" android:exported="false" />
         <activity android:name=".m1_auth.StudentHomeActivity" android:exported="false" />
         <activity android:name=".m5_admin.AdminHomeActivity" android:exported="false" />
         <activity
