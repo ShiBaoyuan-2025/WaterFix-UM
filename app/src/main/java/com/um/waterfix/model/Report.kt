@@ -32,7 +32,11 @@ data class Report(
     val status: String = Constants.STATUS_PENDING,
     val timestamp: Timestamp? = null,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    // M3 AI suggestion (FR3.1-FR3.3); optional and always user-confirmed.
+    val aiDepartment: String = "",
+    val aiExplanation: String = "",
+    val aiNeedsManualReview: Boolean = false
 ) {
 
     /**
@@ -65,7 +69,10 @@ data class Report(
             "status" to status,
             "timestamp" to serverTimestamp,
             "createdAt" to createdAt,
-            "updatedAt" to updatedAt
+            "updatedAt" to updatedAt,
+            "aiDepartment" to aiDepartment,
+            "aiExplanation" to aiExplanation,
+            "aiNeedsManualReview" to aiNeedsManualReview
         )
         map.values.removeAll { it == null }
         return map

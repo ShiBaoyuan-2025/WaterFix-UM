@@ -1,6 +1,7 @@
 package com.um.waterfix.m2_report
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -29,8 +30,11 @@ import com.um.waterfix.R
 import com.um.waterfix.core.Constants
 import com.um.waterfix.data.ReportRepository
 import com.um.waterfix.data.UserRepository
+import com.um.waterfix.m3_ai.ImageClassificationActivity
 import com.um.waterfix.m4_map.TrackingActivity
 import com.um.waterfix.model.Report
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -91,6 +95,11 @@ class ReportFormActivity : AppCompatActivity() {
     private var defaultLocationTextColors: ColorStateList? = null
     private var defaultSubmitTextColors: ColorStateList? = null
 
+    // M3 AI suggestion (FR3.1-FR3.3); the user always confirms form fields.
+    private var aiDepartment: String = ""
+    private var aiExplanation: String = ""
+    private var aiNeedsManualReview: Boolean = false
+
     private val cameraPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
@@ -116,6 +125,30 @@ class ReportFormActivity : AppCompatActivity() {
             if (uri != null) {
                 loadGalleryPhoto(uri)
             }
+        }
+
+    private val classifyLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { response ->
+            if (response.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+            val result = response.data ?: return@registerForActivityResult
+            val category = result.getStringExtra("m3_category") ?: return@registerForActivityResult
+            if (category !in Constants.REPORT_CATEGORIES) return@registerForActivityResult
+            val severity = result.getStringExtra("m3_severity")
+                ?.takeIf { it in Constants.REPORT_SEVERITIES }
+                ?: Constants.SEVERITY_MEDIUM
+
+            aiDepartment = result.getStringExtra("m3_department").orEmpty()
+            aiExplanation = result.getStringExtra("m3_explanation").orEmpty()
+            aiNeedsManualReview = result.getBooleanExtra("m3_manual_review", false)
+            actvCategory.setText(category, false)
+            actvSeverity.setText(severity, false)
+            tilCategory.error = null
+            tilSeverity.error = null
+            Toast.makeText(
+                this,
+                "AI suggestion applied. Please review all fields before submitting.",
+                Toast.LENGTH_LONG
+            ).show()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -345,6 +378,33 @@ class ReportFormActivity : AppCompatActivity() {
         btnCapturePhoto.text = getString(R.string.m2_action_open_camera)
         btnCapturePhoto.isEnabled = true
         btnRetakePhoto.visibility = View.VISIBLE
+
+        // FR3.1: analyze the uploaded photo with M3; returning without a result
+        // leaves the form untouched so the user can still report manually.
+        classifyPhoto()
+    }
+
+    /** Stage the captured bytes in our private cache and hand the URI to M3. */
+    private fun classifyPhoto() {
+        val bytes = pendingImageBytes ?: return
+        val photoFile = try {
+            File(cacheDir, "m2_ai_input_${System.nanoTime()}.jpg").apply {
+                writeBytes(bytes)
+            }
+        } catch (e: IOException) {
+            Toast.makeText(
+                this,
+                "Unable to prepare the photo for AI analysis. You can still submit manually.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        val intent = Intent(this, ImageClassificationActivity::class.java).apply {
+            data = Uri.fromFile(photoFile)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        classifyLauncher.launch(intent)
     }
 
     private fun loadGalleryPhoto(uri: Uri) {
@@ -586,7 +646,10 @@ class ReportFormActivity : AppCompatActivity() {
                     status = Constants.STATUS_PENDING,
                     timestamp = null,
                     createdAt = now,
-                    updatedAt = now
+                    updatedAt = now,
+                    aiDepartment = aiDepartment,
+                    aiExplanation = aiExplanation,
+                    aiNeedsManualReview = aiNeedsManualReview
                 )
 
                 val saved = reportRepository.submitReport(report, pendingImageBytes) { percent ->
