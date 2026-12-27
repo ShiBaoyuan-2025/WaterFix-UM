@@ -5,7 +5,6 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ProgressBar
-import android.widget.RadioGroup
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -50,7 +49,7 @@ class RegisterActivity : AppCompatActivity() {
         }
 
         // Assigning role (student/staff only) based on the email
-        val role = User.roleForEmail(email)
+        val role = User.ROLE_STUDENT
 
         setLoading(true)
         lifecycleScope.launch {

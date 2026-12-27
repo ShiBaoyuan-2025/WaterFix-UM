@@ -97,4 +97,24 @@
     <string name="m2_error_not_signed_in">You are not signed in. Please log in to submit a report.</string>
     <string name="m2_error_profile_missing">Could not load your profile. Please log in again.</string>
     <string name="m2_validation_fix_errors">Please fix the highlighted fields.</string>
+
+    <string name="profile_title">My Profile</string>
+    <string name="label_name">Name</string>
+    <string name="label_email">Email</string>
+    <string name="label_role">Role</string>
+    <string name="button_save">Save</string>
+    <string name="button_edit_profile">Edit Profile</string>
+    <string name="profile_saved">Profile updated</string>
+    <string name="profile_load_failed">Profile not found</string>
+    <string name="error_name_empty">Name cannot be empty</string>
+    <string name="error_name_too_long">Name must be 80 characters or fewer</string>
+
+    <string name="forgot_password">Forgot password?</string>
+    <string name="reset_title">Reset password</string>
+    <string name="reset_hint">Enter your account email</string>
+    <string name="reset_send">Send</string>
+    <string name="reset_cancel">Cancel</string>
+    <string name="reset_sent">Reset email sent. Check your inbox.</string>
+    <string name="error_email_invalid">Please enter a valid email address</string>
+    <string name="error_email_not_found">No account found with this email</string>
 </resources>
