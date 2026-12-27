@@ -32,9 +32,14 @@
         <activity android:name=".m1_auth.RoleRouterActivity" android:exported="false" />
         <activity android:name=".m1_auth.StudentHomeActivity" android:exported="false" />
         <activity android:name=".m5_admin.AdminHomeActivity" android:exported="false" />
-        <activity android:name=".m2_report.ReportFormActivity" android:exported="false" />
+        <activity
+            android:name=".m2_report.ReportFormActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".m4_map.MapActivity" android:exported="false" />
         <activity android:name=".m4_map.TrackingActivity" android:exported="false" />
+        <!-- M3: launched from the M2 report form / explicit intent only -->
+        <activity android:name=".m3_ai.ImageClassificationActivity" android:exported="false" />
     </application>
 
 </manifest>
