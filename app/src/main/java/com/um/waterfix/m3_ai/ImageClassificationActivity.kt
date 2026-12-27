@@ -155,7 +155,7 @@ class ImageClassificationActivity : AppCompatActivity() {
                 throw e
             } catch (e: HttpException) {
                 Log.e(TAG, "Gemini request failed: HTTP ${e.code()}", e)
-                status.text = "Gemini request failed (HTTP ${e.code()}). Please retry or report manually."
+                status.text = httpErrorMessage(e.code())
             } catch (e: Exception) {
                 Log.e(TAG, "Image analysis failed", e)
                 status.text = when (e) {
@@ -168,6 +168,15 @@ class ImageClassificationActivity : AppCompatActivity() {
                 setBusy(false)
             }
         }
+    }
+
+    private fun httpErrorMessage(code: Int): String = when (code) {
+        400 -> "Gemini rejected the request (HTTP 400). Check GEMINI_MODEL in local.properties."
+        401, 403 -> "Gemini API key is invalid or restricted (HTTP $code). Check GEMINI_API_KEY and its API/app restrictions."
+        404 -> "Gemini model not found (HTTP 404). Set GEMINI_MODEL in local.properties to an available model."
+        429 -> "Gemini quota reached (HTTP 429). Try again later or report manually."
+        in 500..599 -> "Gemini service is temporarily unavailable (HTTP $code). Retry shortly or report manually."
+        else -> "Gemini request failed (HTTP $code). Please retry or report manually."
     }
 
     private fun setBusy(busy: Boolean) {
