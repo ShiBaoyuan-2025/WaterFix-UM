@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -27,6 +29,7 @@ import com.um.waterfix.data.ReportRepository
 import com.um.waterfix.data.UserRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -90,6 +93,17 @@ class ReportFormActivity : AppCompatActivity() {
                 startCameraPreview()
             } else {
                 showPhotoError(getString(R.string.m2_error_camera_permission))
+            }
+        }
+
+    private val locationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+            val anyGranted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+            if (anyGranted && locationHelper.hasLocationPermission()) {
+                fetchCurrentLocation()
+            } else {
+                showLocationPermissionDenied()
             }
         }
 
@@ -360,6 +374,123 @@ class ReportFormActivity : AppCompatActivity() {
     private fun showPhotoError(message: String) {
         tvPhotoError.text = message
         tvPhotoError.visibility = View.VISIBLE
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Location
+    // ---------------------------------------------------------------------------------------------
+
+    private fun requestLocationPermission() {
+        if (locationHelper.hasLocationPermission()) {
+            fetchCurrentLocation()
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    private fun fetchCurrentLocation() {
+        if (isFetchingLocation) return
+        if (!locationHelper.hasLocationPermission()) {
+            requestLocationPermission()
+            return
+        }
+
+        isFetchingLocation = true
+        btnRefreshLocation.isEnabled = false
+
+        setLocationStatusNormal(getString(R.string.m2_location_loading))
+        styleCampusBadge(getString(R.string.m2_location_checking_badge), BADGE_UNAVAILABLE)
+
+        lifecycleScope.launch {
+            try {
+                if (!locationHelper.isLocationEnabled()) {
+                    clearCapturedLocation()
+                    setLocationStatusError(getString(R.string.m2_location_disabled))
+                    return@launch
+                }
+
+                val location = locationHelper.getCurrentLocation()
+                val lat = location.latitude.toDouble()
+                val lng = location.longitude.toDouble()
+                val accuracy = location.accuracyMeters?.toDouble()
+                val distance = location.distanceFromCenterMeters.toDouble()
+                val withinCampus = location.isWithinUmCampus
+
+                capturedLatitude = lat
+                capturedLongitude = lng
+                capturedAccuracy = accuracy
+                capturedWithinCampus = withinCampus
+
+                val statusText = if (accuracy != null) {
+                    getString(R.string.m2_location_format, lat, lng, accuracy, distance)
+                } else {
+                    getString(R.string.m2_location_format_no_accuracy, lat, lng, distance)
+                }
+                setLocationStatusNormal(statusText)
+                if (withinCampus) {
+                    styleCampusBadge(getString(R.string.m2_badge_inside_campus), BADGE_INSIDE)
+                } else {
+                    styleCampusBadge(getString(R.string.m2_badge_outside_campus), BADGE_OUTSIDE)
+                }
+            } catch (e: TimeoutCancellationException) {
+                clearCapturedLocation()
+                setLocationStatusError(getString(R.string.m2_location_timeout))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                clearCapturedLocation()
+                showLocationError(e.message)
+            } finally {
+                isFetchingLocation = false
+                btnRefreshLocation.isEnabled = !isSubmitting
+            }
+        }
+    }
+
+    private fun showLocationError(detail: String?) {
+        val message = getString(
+            R.string.m2_location_error,
+            detail?.takeIf { it.isNotBlank() } ?: getString(R.string.m2_unknown_error)
+        )
+        setLocationStatusError(message)
+    }
+
+    private fun showLocationPermissionDenied() {
+        clearCapturedLocation()
+        setLocationStatusError(getString(R.string.m2_location_permission_denied))
+    }
+
+    private fun clearCapturedLocation() {
+        capturedLatitude = null
+        capturedLongitude = null
+        capturedAccuracy = null
+        capturedWithinCampus = null
+    }
+
+    private fun setLocationStatusNormal(message: String) {
+        tvLocationStatus.text = message
+        defaultLocationTextColors?.let { tvLocationStatus.setTextColor(it) }
+    }
+
+    private fun setLocationStatusError(message: String) {
+        tvLocationStatus.text = message
+        tvLocationStatus.setTextColor(Color.parseColor("#D32F2F"))
+        styleCampusBadge(getString(R.string.m2_location_unavailable_badge), BADGE_UNAVAILABLE)
+    }
+
+    private fun styleCampusBadge(text: String, color: Int) {
+        tvCampusBadge.text = text
+        tvCampusBadge.setTextColor(Color.WHITE)
+        tvCampusBadge.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 10f * resources.displayMetrics.density
+            setColor(color)
+        }
     }
 
     private companion object {
