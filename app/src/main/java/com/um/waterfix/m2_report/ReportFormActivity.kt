@@ -1,6 +1,7 @@
 package com.um.waterfix.m2_report
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
@@ -13,6 +14,7 @@ import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.view.PreviewView
@@ -27,6 +29,8 @@ import com.um.waterfix.R
 import com.um.waterfix.core.Constants
 import com.um.waterfix.data.ReportRepository
 import com.um.waterfix.data.UserRepository
+import com.um.waterfix.m4_map.TrackingActivity
+import com.um.waterfix.model.Report
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -490,6 +494,163 @@ class ReportFormActivity : AppCompatActivity() {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 10f * resources.displayMetrics.density
             setColor(color)
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Validation & submit
+    // ---------------------------------------------------------------------------------------------
+
+    private fun submitReport() {
+        if (isSubmitting) return
+
+        val title = etTitle.text?.toString()?.trim().orEmpty()
+        val category = actvCategory.text?.toString()?.trim().orEmpty()
+        val severity = actvSeverity.text?.toString()?.trim()
+            .takeUnless { it.isNullOrEmpty() } ?: Constants.SEVERITY_MEDIUM
+        val description = etDescription.text?.toString()?.trim().orEmpty()
+        val locationName = etLocationName.text?.toString()?.trim().orEmpty()
+        val latitude = capturedLatitude
+        val longitude = capturedLongitude
+        val hasPhoto = pendingImageBytes != null
+
+        // Clear previous field-level errors before validating again.
+        clearValidationErrors()
+
+        val validation = ReportValidator.validate(
+            title = title,
+            category = category,
+            severity = severity,
+            description = description,
+            latitude = latitude,
+            longitude = longitude,
+            hasPhoto = hasPhoto
+        )
+
+        if (!validation.isValid) {
+            val errors = validation.errors
+            errors[ReportValidator.KEY_TITLE]?.let { tilTitle.error = it }
+            errors[ReportValidator.KEY_CATEGORY]?.let { tilCategory.error = it }
+            errors[ReportValidator.KEY_SEVERITY]?.let { tilSeverity.error = it }
+            errors[ReportValidator.KEY_DESCRIPTION]?.let { tilDescription.error = it }
+            errors[ReportValidator.KEY_LOCATION]?.let { setLocationStatusError(it) }
+            errors[ReportValidator.KEY_PHOTO]?.let { showPhotoError(it) }
+
+            if (errors.isEmpty()) {
+                Toast.makeText(this, R.string.m2_validation_fix_errors, Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+
+        // Verify a signed-in user before uploading.
+        val firebaseUser = userRepository.currentFirebaseUser
+        if (firebaseUser == null) {
+            Toast.makeText(this, R.string.m2_error_not_signed_in, Toast.LENGTH_LONG).show()
+            return
+        }
+
+        setSubmitting(true)
+
+        lifecycleScope.launch {
+            try {
+                val profile = userRepository.getCurrentProfile()
+                if (profile == null) {
+                    setSubmitting(false)
+                    progressUpload.visibility = View.GONE
+                    tvSubmitStatus.visibility = View.GONE
+                    Toast.makeText(
+                        this@ReportFormActivity,
+                        R.string.m2_error_profile_missing,
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@launch
+                }
+
+                val now = System.currentTimeMillis()
+                val report = Report(
+                    id = "",
+                    userId = profile.uid.ifBlank { firebaseUser.uid },
+                    userName = profile.name,
+                    userEmail = profile.email.ifBlank { firebaseUser.email.orEmpty() },
+                    title = title,
+                    category = category,
+                    severity = severity,
+                    description = description,
+                    locationName = locationName,
+                    latitude = latitude ?: 0.0,
+                    longitude = longitude ?: 0.0,
+                    gpsAccuracyMeters = capturedAccuracy,
+                    isWithinUmCampus = capturedWithinCampus ?: false,
+                    imageUrl = "",
+                    imageStoragePath = "",
+                    status = Constants.STATUS_PENDING,
+                    timestamp = null,
+                    createdAt = now,
+                    updatedAt = now
+                )
+
+                val saved = reportRepository.submitReport(report, pendingImageBytes) { percent ->
+                    runOnUiThread {
+                        val clamped = percent.coerceIn(0, 100)
+                        progressUpload.progress = clamped
+                        tvSubmitStatus.text = getString(R.string.m2_submit_progress, clamped)
+                    }
+                }
+
+                progressUpload.visibility = View.GONE
+                tvSubmitStatus.visibility = View.GONE
+                Toast.makeText(
+                    this@ReportFormActivity,
+                    R.string.m2_submit_success,
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                val intent = Intent(this@ReportFormActivity, TrackingActivity::class.java)
+                    .putExtra(Constants.EXTRA_REPORT_ID, saved.id)
+                startActivity(intent)
+                finish()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                setSubmitting(false)
+                progressUpload.visibility = View.GONE
+                val detail = e.message?.takeIf { it.isNotBlank() }
+                    ?: getString(R.string.m2_unknown_error)
+                val message = getString(R.string.m2_submit_error, detail)
+                tvSubmitStatus.text = message
+                tvSubmitStatus.setTextColor(Color.parseColor("#D32F2F"))
+                tvSubmitStatus.visibility = View.VISIBLE
+                Toast.makeText(this@ReportFormActivity, message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun clearValidationErrors() {
+        tilTitle.error = null
+        tilCategory.error = null
+        tilSeverity.error = null
+        tilLocationName.error = null
+        tilDescription.error = null
+        tvPhotoError.visibility = View.GONE
+    }
+
+    private fun setSubmitting(submitting: Boolean) {
+        isSubmitting = submitting
+        btnSubmitReport.isEnabled = !submitting
+        btnSubmitReport.text = getString(
+            if (submitting) R.string.m2_action_submitting else R.string.m2_action_submit
+        )
+        btnCapturePhoto.isEnabled = !submitting
+        btnPickGallery.isEnabled = !submitting
+        btnRetakePhoto.isEnabled = !submitting
+        btnRefreshLocation.isEnabled = !submitting && !isFetchingLocation
+
+        if (submitting) {
+            progressUpload.progress = 0
+            progressUpload.visibility = View.VISIBLE
+            tvSubmitStatus.text = getString(R.string.m2_submit_preparing)
+            defaultSubmitTextColors?.let { tvSubmitStatus.setTextColor(it) }
+            tvSubmitStatus.visibility = View.VISIBLE
         }
     }
 
