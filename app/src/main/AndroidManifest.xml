@@ -38,6 +38,7 @@
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".m4_map.MapActivity" android:exported="false" />
         <activity android:name=".m4_map.TrackingActivity" android:exported="false" />
+        <activity android:name=".m4_map.MyReportsActivity" android:exported="false" />
         <!-- M3: launched from the M2 report form / explicit intent only -->
         <activity android:name=".m3_ai.ImageClassificationActivity" android:exported="false" />
     </application>

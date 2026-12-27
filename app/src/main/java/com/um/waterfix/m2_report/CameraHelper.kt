@@ -298,7 +298,7 @@ class CameraHelper(
                     throw IOException("Failed to compress image to JPEG.")
                 }
                 val bytes = output.toByteArray()
-                if (bytes.size.toLong() <= Constants.MAX_IMAGE_SIZE_BYTES) {
+                if (bytes.size <= Constants.MAX_INLINE_IMAGE_BYTES) {
                     return bytes
                 }
 

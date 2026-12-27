@@ -1,5 +1,6 @@
 package com.um.waterfix.data
 
+import android.util.Base64
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.storage.FirebaseStorage
@@ -82,11 +83,12 @@ class ReportRepository(
     }
 
     /**
-     * Writes [report] to Firestore, uploading [imageBytes] first when present.
+     * Writes [report] to Firestore, embedding [imageBytes] as base64 in the
+     * report document (no Firebase Storage bucket required).
      *
-     * A blank [Report.id] is replaced with a freshly generated document id. If the
-     * Firestore write fails after the photo was uploaded, the upload is deleted on
-     * a best-effort basis so Storage does not accumulate orphans.
+     * A blank [Report.id] is replaced with a freshly generated document id.
+     * The compressed photo must stay within [Constants.MAX_INLINE_IMAGE_BYTES]
+     * so the document remains below Firestore's 1 MiB document limit.
      */
     suspend fun submitReport(
         report: Report,
@@ -95,33 +97,24 @@ class ReportRepository(
     ): Report {
         val reportId = report.id.ifBlank { generateReportId() }
 
-        var imageUrl = report.imageUrl
-        var imageStoragePath = report.imageStoragePath
-        var uploadedStoragePath: String? = null
-
+        var imageBase64 = report.imageBase64
         if (imageBytes != null && imageBytes.isNotEmpty()) {
-            val (url, path) = uploadReportImage(report.userId, reportId, imageBytes, onProgress)
-            imageUrl = url
-            imageStoragePath = path
-            uploadedStoragePath = path
+            require(imageBytes.size <= Constants.MAX_INLINE_IMAGE_BYTES) {
+                "Image is too large to store in Firestore: ${imageBytes.size} bytes " +
+                    "(max ${Constants.MAX_INLINE_IMAGE_BYTES})"
+            }
+            imageBase64 = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
+            onProgress?.invoke(100)
         }
 
         val toWrite = report.copy(
             id = reportId,
-            imageUrl = imageUrl,
-            imageStoragePath = imageStoragePath
+            imageBase64 = imageBase64
         )
 
-        try {
-            reportsCollection.document(reportId)
-                .set(toWrite.toFirestoreMap())
-                .await()
-        } catch (error: Exception) {
-            uploadedStoragePath?.let { path ->
-                runCatching { storage.reference.child(path).delete().await() }
-            }
-            throw error
-        }
+        reportsCollection.document(reportId)
+            .set(toWrite.toFirestoreMap())
+            .await()
 
         return toWrite
     }
@@ -167,10 +160,14 @@ class ReportRepository(
         isWithinUmCampus = getBoolean("isWithinUmCampus") ?: false,
         imageUrl = getString("imageUrl").orEmpty(),
         imageStoragePath = getString("imageStoragePath").orEmpty(),
+        imageBase64 = getString("imageBase64").orEmpty(),
         status = getString("status") ?: Constants.STATUS_PENDING,
         timestamp = getTimestamp("timestamp"),
         createdAt = getLong("createdAt") ?: 0L,
-        updatedAt = getLong("updatedAt") ?: 0L
+        updatedAt = getLong("updatedAt") ?: 0L,
+        aiDepartment = getString("aiDepartment").orEmpty(),
+        aiExplanation = getString("aiExplanation").orEmpty(),
+        aiNeedsManualReview = getBoolean("aiNeedsManualReview") ?: false
     )
 
     private companion object {

@@ -18,6 +18,7 @@ import com.github.mikephil.charting.data.PieDataSet
 import com.github.mikephil.charting.data.PieEntry
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
 import com.github.mikephil.charting.formatter.ValueFormatter
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.um.waterfix.R
 
 /**
@@ -30,6 +31,8 @@ class StatisticsFragment : Fragment() {
     private var textResolutionRate: TextView? = null
     private var textAvgRepairTime: TextView? = null
     private var textEmptyStats: TextView? = null
+    private var toggleStatsPeriod: MaterialButtonToggleGroup? = null
+    private var selectedPeriodDays: Int? = null // null = all time (FR 5.2 periodic statistics)
     private var latestReports: List<WaterReport> = emptyList()
 
     override fun onCreateView(
@@ -47,6 +50,18 @@ class StatisticsFragment : Fragment() {
         textResolutionRate = view.findViewById(R.id.textResolutionRate)
         textAvgRepairTime = view.findViewById(R.id.textAvgRepairTime)
         textEmptyStats = view.findViewById(R.id.textEmptyStats)
+        toggleStatsPeriod = view.findViewById(R.id.toggleStatsPeriod)
+
+        toggleStatsPeriod?.check(R.id.btnPeriodAll)
+        toggleStatsPeriod?.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            selectedPeriodDays = when (checkedId) {
+                R.id.btnPeriod7 -> 7
+                R.id.btnPeriod30 -> 30
+                else -> null
+            }
+            renderCharts(latestReports)
+        }
 
         setupPieChart()
         setupBarChart()
@@ -97,8 +112,14 @@ class StatisticsFragment : Fragment() {
         val bar = barChartCategory ?: return
         val rateView = textResolutionRate ?: return
 
-        if (reports.isEmpty()) {
+        val filtered = filterByPeriod(reports, selectedPeriodDays)
+        if (filtered.isEmpty()) {
             emptyView.visibility = View.VISIBLE
+            emptyView.text = if (reports.isEmpty()) {
+                "No reports yet. Add sample reports or wait for M2 submissions."
+            } else {
+                getString(R.string.stats_no_reports_period)
+            }
             pie.visibility = View.GONE
             bar.visibility = View.GONE
             rateView.text = "Resolution rate: 0%"
@@ -110,15 +131,15 @@ class StatisticsFragment : Fragment() {
         pie.visibility = View.VISIBLE
         bar.visibility = View.VISIBLE
 
-        val pending = reports.count { it.status == WaterReport.STATUS_PENDING }
-        val inProgress = reports.count { it.status == WaterReport.STATUS_IN_PROGRESS }
-        val resolved = reports.count { it.status == WaterReport.STATUS_RESOLVED }
+        val pending = filtered.count { it.status == WaterReport.STATUS_PENDING }
+        val inProgress = filtered.count { it.status == WaterReport.STATUS_IN_PROGRESS }
+        val resolved = filtered.count { it.status == WaterReport.STATUS_RESOLVED }
 
-        val rate = (resolved * 100) / reports.size
-        rateView.text = "Resolution rate: $rate% ($resolved of ${reports.size} resolved)"
+        val rate = (resolved * 100) / filtered.size
+        rateView.text = "Resolution rate: $rate% ($resolved of ${filtered.size} resolved)"
 
         // FR 5.2: periodic statistics — average time from report creation to resolution.
-        val repairDurations = reports
+        val repairDurations = filtered
             .filter { it.status == WaterReport.STATUS_RESOLVED && it.resolvedAt != null && it.createdAt > 0L }
             .map { (it.resolvedAt!! - it.createdAt).coerceAtLeast(0L) }
         textAvgRepairTime?.text = if (repairDurations.isEmpty()) {
@@ -152,7 +173,7 @@ class StatisticsFragment : Fragment() {
         pie.data = PieData(pieDataSet)
         pie.invalidate()
 
-        val categoryCounts = reports.groupingBy {
+        val categoryCounts = filtered.groupingBy {
             it.category.ifBlank { WaterReport.CATEGORY_OTHER }
         }.eachCount().entries.sortedByDescending { it.value }
 
@@ -169,6 +190,12 @@ class StatisticsFragment : Fragment() {
         bar.xAxis.valueFormatter = IndexAxisValueFormatter(labels)
         bar.data = BarData(barDataSet).apply { barWidth = 0.6f }
         bar.invalidate()
+    }
+
+    private fun filterByPeriod(reports: List<WaterReport>, periodDays: Int?): List<WaterReport> {
+        if (periodDays == null) return reports
+        val cutoff = System.currentTimeMillis() - periodDays * 24L * 60L * 60L * 1000L
+        return reports.filter { it.createdAt >= cutoff }
     }
 
     private fun formatDuration(millis: Long): String {
@@ -191,5 +218,6 @@ class StatisticsFragment : Fragment() {
         textResolutionRate = null
         textAvgRepairTime = null
         textEmptyStats = null
+        toggleStatsPeriod = null
     }
 }

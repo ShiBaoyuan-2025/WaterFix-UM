@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -83,6 +84,7 @@ class ReportFormActivity : AppCompatActivity() {
 
     // State
     private var pendingImageBytes: ByteArray? = null
+    private var pendingPhotoFile: File? = null
     private var isPreviewing = false
     private var isSubmitting = false
     private var isFetchingLocation = false
@@ -166,12 +168,37 @@ class ReportFormActivity : AppCompatActivity() {
         setupListeners()
         styleCampusBadge(getString(R.string.m2_location_unavailable_badge), BADGE_UNAVAILABLE)
 
+        restoreState(savedInstanceState)
+
         // Automatically check / request location permission, or fetch immediately if granted.
-        if (locationHelper.hasLocationPermission()) {
-            fetchCurrentLocation()
-        } else {
-            requestLocationPermission()
+        // When the activity is recreated we keep the location captured before the change.
+        if (savedInstanceState == null) {
+            if (locationHelper.hasLocationPermission()) {
+                fetchCurrentLocation()
+            } else {
+                requestLocationPermission()
+            }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_PHOTO_PATH, pendingPhotoFile?.takeIf { it.exists() }?.absolutePath)
+        outState.putBoolean(KEY_IS_PREVIEWING, isPreviewing)
+
+        val lat = capturedLatitude
+        val lng = capturedLongitude
+        if (lat != null && lng != null) {
+            outState.putBoolean(KEY_HAS_LOCATION, true)
+            outState.putDouble(KEY_LATITUDE, lat)
+            outState.putDouble(KEY_LONGITUDE, lng)
+            capturedAccuracy?.let { outState.putDouble(KEY_ACCURACY, it) }
+            capturedWithinCampus?.let { outState.putBoolean(KEY_WITHIN_CAMPUS, it) }
+        }
+        outState.putString(KEY_LOCATION_STATUS, tvLocationStatus.text?.toString())
+        outState.putString(KEY_AI_DEPARTMENT, aiDepartment)
+        outState.putString(KEY_AI_EXPLANATION, aiExplanation)
+        outState.putBoolean(KEY_AI_MANUAL_REVIEW, aiNeedsManualReview)
     }
 
     override fun onResume() {
@@ -190,7 +217,65 @@ class ReportFormActivity : AppCompatActivity() {
         if (::cameraHelper.isInitialized) {
             cameraHelper.shutdown()
         }
+        // Drop the cached photo only when the screen is really closing; on a
+        // configuration change the cache copy is needed to restore the form.
+        if (isFinishing) {
+            pendingPhotoFile?.delete()
+            pendingPhotoFile = null
+        }
         super.onDestroy()
+    }
+
+    /** Restores photo, location and AI metadata after a configuration change. */
+    private fun restoreState(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) return
+
+        // Photo (restored from the cache copy, no re-classification).
+        val photoPath = savedInstanceState.getString(KEY_PHOTO_PATH)
+        if (!photoPath.isNullOrBlank()) {
+            val file = File(photoPath)
+            val bitmap = BitmapFactory.decodeFile(photoPath)
+            val bytes = try {
+                if (file.exists()) file.readBytes() else null
+            } catch (e: IOException) {
+                null
+            }
+            if (bitmap != null && bytes != null && bytes.isNotEmpty()) {
+                pendingImageBytes = bytes
+                pendingPhotoFile = file
+                renderPhoto(bitmap)
+            } else {
+                file.delete()
+            }
+        }
+
+        // Location captured before the change.
+        if (savedInstanceState.getBoolean(KEY_HAS_LOCATION, false)) {
+            capturedLatitude = savedInstanceState.getDouble(KEY_LATITUDE)
+            capturedLongitude = savedInstanceState.getDouble(KEY_LONGITUDE)
+            capturedAccuracy = if (savedInstanceState.containsKey(KEY_ACCURACY)) {
+                savedInstanceState.getDouble(KEY_ACCURACY)
+            } else {
+                null
+            }
+            capturedWithinCampus = savedInstanceState.getBoolean(KEY_WITHIN_CAMPUS, false)
+            savedInstanceState.getString(KEY_LOCATION_STATUS)?.let { setLocationStatusNormal(it) }
+            if (capturedWithinCampus == true) {
+                styleCampusBadge(getString(R.string.m2_badge_inside_campus), BADGE_INSIDE)
+            } else {
+                styleCampusBadge(getString(R.string.m2_badge_outside_campus), BADGE_OUTSIDE)
+            }
+        }
+
+        // AI metadata attached to the report.
+        aiDepartment = savedInstanceState.getString(KEY_AI_DEPARTMENT).orEmpty()
+        aiExplanation = savedInstanceState.getString(KEY_AI_EXPLANATION).orEmpty()
+        aiNeedsManualReview = savedInstanceState.getBoolean(KEY_AI_MANUAL_REVIEW, false)
+
+        // Camera preview was active when the activity was destroyed.
+        if (savedInstanceState.getBoolean(KEY_IS_PREVIEWING, false) && pendingImageBytes == null) {
+            startCameraPreview()
+        }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -285,6 +370,8 @@ class ReportFormActivity : AppCompatActivity() {
 
         // Entering preview mode: clear any previously selected photo.
         pendingImageBytes = null
+        pendingPhotoFile?.delete()
+        pendingPhotoFile = null
         ivPhotoPreview.setImageDrawable(null)
         ivPhotoPreview.visibility = View.GONE
         previewView.visibility = View.VISIBLE
@@ -369,6 +456,18 @@ class ReportFormActivity : AppCompatActivity() {
     }
 
     private fun showCapturedPhoto(bitmap: Bitmap) {
+        renderPhoto(bitmap)
+
+        // Keep a cache copy so the selected photo survives a configuration change
+        // (e.g. rotation) without asking the user to pick it again.
+        cachePendingPhoto()
+
+        // FR3.1: analyze the uploaded photo with M3; returning without a result
+        // leaves the form untouched so the user can still report manually.
+        classifyPhoto()
+    }
+
+    private fun renderPhoto(bitmap: Bitmap) {
         isPreviewing = false
         previewView.visibility = View.GONE
         photoContainer.visibility = View.VISIBLE
@@ -378,20 +477,27 @@ class ReportFormActivity : AppCompatActivity() {
         btnCapturePhoto.text = getString(R.string.m2_action_open_camera)
         btnCapturePhoto.isEnabled = true
         btnRetakePhoto.visibility = View.VISIBLE
+    }
 
-        // FR3.1: analyze the uploaded photo with M3; returning without a result
-        // leaves the form untouched so the user can still report manually.
-        classifyPhoto()
+    /** Mirror the selected photo bytes into cache so state restore can read them back. */
+    private fun cachePendingPhoto(): File? {
+        val bytes = pendingImageBytes ?: return null
+        return try {
+            val file = File(cacheDir, PENDING_PHOTO_FILE_NAME)
+            file.writeBytes(bytes)
+            pendingPhotoFile = file
+            file
+        } catch (e: IOException) {
+            pendingPhotoFile = null
+            null
+        }
     }
 
     /** Stage the captured bytes in our private cache and hand the URI to M3. */
     private fun classifyPhoto() {
-        val bytes = pendingImageBytes ?: return
-        val photoFile = try {
-            File(cacheDir, "m2_ai_input_${System.nanoTime()}.jpg").apply {
-                writeBytes(bytes)
-            }
-        } catch (e: IOException) {
+        if (pendingImageBytes == null) return
+        val photoFile = pendingPhotoFile ?: cachePendingPhoto()
+        if (photoFile == null) {
             Toast.makeText(
                 this,
                 "Unable to prepare the photo for AI analysis. You can still submit manually.",
@@ -721,5 +827,18 @@ class ReportFormActivity : AppCompatActivity() {
         const val BADGE_INSIDE = 0xFF2E7D32.toInt()
         const val BADGE_OUTSIDE = 0xFFF57C00.toInt()
         const val BADGE_UNAVAILABLE = 0xFF757575.toInt()
+
+        const val PENDING_PHOTO_FILE_NAME = "m2_pending_photo.jpg"
+        const val KEY_PHOTO_PATH = "m2_photo_path"
+        const val KEY_IS_PREVIEWING = "m2_is_previewing"
+        const val KEY_HAS_LOCATION = "m2_has_location"
+        const val KEY_LATITUDE = "m2_latitude"
+        const val KEY_LONGITUDE = "m2_longitude"
+        const val KEY_ACCURACY = "m2_accuracy"
+        const val KEY_WITHIN_CAMPUS = "m2_within_campus"
+        const val KEY_LOCATION_STATUS = "m2_location_status"
+        const val KEY_AI_DEPARTMENT = "m2_ai_department"
+        const val KEY_AI_EXPLANATION = "m2_ai_explanation"
+        const val KEY_AI_MANUAL_REVIEW = "m2_ai_manual_review"
     }
 }

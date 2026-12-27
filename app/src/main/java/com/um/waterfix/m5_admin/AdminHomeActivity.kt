@@ -1,5 +1,6 @@
 package com.um.waterfix.m5_admin
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -269,7 +270,11 @@ class AdminHomeActivity : AppCompatActivity() {
                     "geo:${report.latitude},${report.longitude}?q=${report.latitude},${report.longitude}(${Uri.encode(report.locationName)})"
                 )
                 val mapIntent = Intent(Intent.ACTION_VIEW, uri)
-                startActivity(mapIntent)
+                try {
+                    startActivity(mapIntent)
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(this, R.string.m5_no_maps_app, Toast.LENGTH_SHORT).show()
+                }
             }
         } else {
             buttonOpenMap.visibility = View.GONE

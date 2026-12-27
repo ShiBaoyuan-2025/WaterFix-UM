@@ -76,6 +76,12 @@ object Constants {
     /** Maximum accepted upload size: 5 MB, matching storage.rules. */
     const val MAX_IMAGE_SIZE_BYTES = 5L * 1024L * 1024L
 
+    /**
+     * Maximum compressed JPEG size for inline storage in the report document
+     * (base64 in Firestore, must stay well below the 1 MiB document limit).
+     */
+    const val MAX_INLINE_IMAGE_BYTES = 600_000
+
     // -------------------------------------------------------------- Extras
     const val EXTRA_REPORT_ID = "REPORT_ID"
 }

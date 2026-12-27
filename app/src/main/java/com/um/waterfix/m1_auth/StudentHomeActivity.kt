@@ -10,6 +10,7 @@ import com.um.waterfix.R
 import com.um.waterfix.data.UserRepository
 import com.um.waterfix.m2_report.ReportFormActivity
 import com.um.waterfix.m4_map.MapActivity
+import com.um.waterfix.m4_map.MyReportsActivity
 import kotlinx.coroutines.launch
 
 /** Student/staff home with entry points to M2 fault reporting and the campus map. */
@@ -36,6 +37,10 @@ class StudentHomeActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.buttonOpenMap).setOnClickListener {
             startActivity(Intent(this, MapActivity::class.java))
+        }
+
+        findViewById<Button>(R.id.buttonMyReports).setOnClickListener {
+            startActivity(Intent(this, MyReportsActivity::class.java))
         }
 
         findViewById<Button>(R.id.buttonLogout).setOnClickListener {

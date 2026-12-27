@@ -17,6 +17,9 @@ import androidx.lifecycle.lifecycleScope
 import com.um.waterfix.R
 import java.io.File
 import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -160,7 +163,10 @@ class ImageClassificationActivity : AppCompatActivity() {
                 Log.e(TAG, "Image analysis failed", e)
                 status.text = when (e) {
                     is IllegalStateException -> e.message ?: "AI configuration error."
-                    is IOException -> e.message ?: "Image analysis failed. Please retry."
+                    is UnknownHostException, is ConnectException, is SocketTimeoutException ->
+                        getString(R.string.m3_offline_error)
+                    is IOException -> e.message?.takeIf { it.isNotBlank() }
+                        ?: getString(R.string.m3_offline_error)
                     else -> "Could not analyze the image. Please retry or report manually."
                 }
             } finally {

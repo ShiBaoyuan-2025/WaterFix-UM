@@ -28,6 +28,22 @@
     <!-- Home actions (M2 reporting & map) -->
     <string name="action_report_fault">Report a Water Fault</string>
     <string name="action_open_map">Open Campus Map</string>
+    <string name="action_my_reports">My Reports</string>
+
+    <!-- M4: my reports list -->
+    <string name="my_reports_title">My Reports</string>
+    <string name="my_reports_empty">You haven\'t submitted any reports yet.</string>
+    <string name="my_reports_error">Could not load your reports. Please try again.</string>
+
+    <!-- M5: statistics period filter & map fallback -->
+    <string name="stats_period_7d">7 days</string>
+    <string name="stats_period_30d">30 days</string>
+    <string name="stats_period_all">All</string>
+    <string name="stats_no_reports_period">No reports in the selected period.</string>
+    <string name="m5_no_maps_app">No map app is installed to open this location.</string>
+
+    <!-- M3: offline / network error -->
+    <string name="m3_offline_error">No network connection. Check your connection and retry, or report manually.</string>
 
     <string name="register_success">Account created successfully</string>
     <string name="error_fill_all">Please fill in all fields</string>

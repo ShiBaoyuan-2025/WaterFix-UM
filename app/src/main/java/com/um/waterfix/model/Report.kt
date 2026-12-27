@@ -29,6 +29,8 @@ data class Report(
     val isWithinUmCampus: Boolean = false,
     val imageUrl: String = "",
     val imageStoragePath: String = "",
+    /** Base64-encoded compressed JPEG stored inline in the report document. */
+    val imageBase64: String = "",
     val status: String = Constants.STATUS_PENDING,
     val timestamp: Timestamp? = null,
     val createdAt: Long = System.currentTimeMillis(),
@@ -51,7 +53,9 @@ data class Report(
      */
     fun toFirestoreMap(serverTimestamp: Any = FieldValue.serverTimestamp()): Map<String, Any?> {
         val map = linkedMapOf<String, Any?>(
-            "id" to id,
+            // NOTE: do not write "id" here. The document id is already the Firestore
+            // document name; a stored "id" field conflicts with @DocumentId in M5's
+            // WaterReport and makes Cloud Firestore's toObject() throw at runtime.
             "userId" to userId,
             "userName" to userName,
             "userEmail" to userEmail,
@@ -66,6 +70,7 @@ data class Report(
             "isWithinUmCampus" to isWithinUmCampus,
             "imageUrl" to imageUrl,
             "imageStoragePath" to imageStoragePath,
+            "imageBase64" to imageBase64,
             "status" to status,
             "timestamp" to serverTimestamp,
             "createdAt" to createdAt,
