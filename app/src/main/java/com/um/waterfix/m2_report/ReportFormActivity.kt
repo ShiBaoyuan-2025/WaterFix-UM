@@ -1,7 +1,6 @@
 package com.um.waterfix.m2_report
 
 import android.Manifest
-import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -11,6 +10,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
@@ -31,13 +31,15 @@ import com.um.waterfix.R
 import com.um.waterfix.core.Constants
 import com.um.waterfix.data.ReportRepository
 import com.um.waterfix.data.UserRepository
-import com.um.waterfix.m3_ai.ImageClassificationActivity
+import com.um.waterfix.m3_ai.ClassificationResult
+import com.um.waterfix.m3_ai.ImageClassificationRepository
 import com.um.waterfix.m4_map.TrackingActivity
 import com.um.waterfix.model.Report
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -88,6 +90,7 @@ class ReportFormActivity : AppCompatActivity() {
     private var isPreviewing = false
     private var isSubmitting = false
     private var isFetchingLocation = false
+    private var classificationJob: Job? = null
 
     private var capturedLatitude: Double? = null
     private var capturedLongitude: Double? = null
@@ -127,30 +130,6 @@ class ReportFormActivity : AppCompatActivity() {
             if (uri != null) {
                 loadGalleryPhoto(uri)
             }
-        }
-
-    private val classifyLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { response ->
-            if (response.resultCode != Activity.RESULT_OK) return@registerForActivityResult
-            val result = response.data ?: return@registerForActivityResult
-            val category = result.getStringExtra("m3_category") ?: return@registerForActivityResult
-            if (category !in Constants.REPORT_CATEGORIES) return@registerForActivityResult
-            val severity = result.getStringExtra("m3_severity")
-                ?.takeIf { it in Constants.REPORT_SEVERITIES }
-                ?: Constants.SEVERITY_MEDIUM
-
-            aiDepartment = result.getStringExtra("m3_department").orEmpty()
-            aiExplanation = result.getStringExtra("m3_explanation").orEmpty()
-            aiNeedsManualReview = result.getBooleanExtra("m3_manual_review", false)
-            actvCategory.setText(category, false)
-            actvSeverity.setText(severity, false)
-            tilCategory.error = null
-            tilSeverity.error = null
-            Toast.makeText(
-                this,
-                "AI suggestion applied. Please review all fields before submitting.",
-                Toast.LENGTH_LONG
-            ).show()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -214,6 +193,7 @@ class ReportFormActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        classificationJob?.cancel()
         if (::cameraHelper.isInitialized) {
             cameraHelper.shutdown()
         }
@@ -493,24 +473,42 @@ class ReportFormActivity : AppCompatActivity() {
         }
     }
 
-    /** Stage the captured bytes in our private cache and hand the URI to M3. */
+    /**
+     * FR3.1-FR3.3: run M3 classification in the background while the user stays
+     * in the report form. Any failure is silent so manual entry is never blocked.
+     */
     private fun classifyPhoto() {
         if (pendingImageBytes == null) return
-        val photoFile = pendingPhotoFile ?: cachePendingPhoto()
-        if (photoFile == null) {
-            Toast.makeText(
-                this,
-                "Unable to prepare the photo for AI analysis. You can still submit manually.",
-                Toast.LENGTH_LONG
-            ).show()
-            return
-        }
+        val photoFile = pendingPhotoFile ?: cachePendingPhoto() ?: return
 
-        val intent = Intent(this, ImageClassificationActivity::class.java).apply {
-            data = Uri.fromFile(photoFile)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        classificationJob?.cancel()
+        classificationJob = lifecycleScope.launch {
+            try {
+                val answer = ImageClassificationRepository()
+                    .classify(this@ReportFormActivity, Uri.fromFile(photoFile))
+                applyAiResult(answer)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.d(TAG, "AI classification unavailable; manual entry remains available", e)
+            }
         }
-        classifyLauncher.launch(intent)
+    }
+
+    private fun applyAiResult(answer: ClassificationResult) {
+        if (!answer.canAutoFillReport()) return
+        aiDepartment = answer.department
+        aiExplanation = answer.explanation
+        aiNeedsManualReview = answer.needsManualReview
+        actvCategory.setText(answer.category, false)
+        actvSeverity.setText(answer.severity, false)
+        tilCategory.error = null
+        tilSeverity.error = null
+        Toast.makeText(
+            this,
+            "AI suggestion applied. Please review all fields before submitting.",
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     private fun loadGalleryPhoto(uri: Uri) {
@@ -824,6 +822,7 @@ class ReportFormActivity : AppCompatActivity() {
     }
 
     private companion object {
+        const val TAG = "WaterFixReportForm"
         const val BADGE_INSIDE = 0xFF2E7D32.toInt()
         const val BADGE_OUTSIDE = 0xFFF57C00.toInt()
         const val BADGE_UNAVAILABLE = 0xFF757575.toInt()
