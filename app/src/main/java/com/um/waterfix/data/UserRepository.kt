@@ -74,6 +74,6 @@ class UserRepository(
         runCatching { current.reload().await() }   // ignore failure when offline
         return auth.currentUser?.isEmailVerified == true
     }
-
+    fun isLoggedIn(): Boolean = auth.currentUser != null
     fun logout() = auth.signOut()
 }

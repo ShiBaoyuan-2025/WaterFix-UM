@@ -45,6 +45,11 @@ class LoginActivity : AppCompatActivity() {
             showForgotPasswordDialog()
         }
 
+        if (repo.isLoggedIn()) {
+            startActivity(Intent(this, RoleRouterActivity::class.java))
+            finish()
+            return
+        }
     }
 
     private fun attemptLogin() {
