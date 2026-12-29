@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "840364221398",
-    "project_id": "waterfix-um",
-    "storage_bucket": "waterfix-um.firebasestorage.app"
+    "project_number": "576461003908",
+    "project_id": "watefix",
+    "storage_bucket": "watefix.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:840364221398:android:ec1e897978cec0e1aa7a77",
+        "mobilesdk_app_id": "1:576461003908:android:0044a09b8c241ea6c4b6d1",
         "android_client_info": {
           "package_name": "com.um.waterfix"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCMqgGjk3t6JdAO66lWnYCaY99QfrR2qJI"
+          "current_key": "AIzaSyCMmqe_b20zfrgR1Hxf9WYrKyY_Mi8OPJw"
         }
       ],
       "services": {
