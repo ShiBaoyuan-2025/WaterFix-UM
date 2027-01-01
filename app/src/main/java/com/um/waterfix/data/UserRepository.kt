@@ -51,6 +51,18 @@ class UserRepository(
         return getProfile(uid)
     }
 
+    suspend fun updateName(newName: String) {
+        val uid = auth.currentUser?.uid
+            ?: throw IllegalStateException("Not logged in")
+        firestore.collection("users").document(uid)
+            .update("name", newName)
+            .await()
+    }
+
+    suspend fun sendPasswordReset(email: String) {
+        auth.sendPasswordResetEmail(email).await()
+    }
+
     fun isCurrentUserVerified(): Boolean = auth.currentUser?.isEmailVerified == true
 
     suspend fun resendVerification() {
@@ -62,6 +74,6 @@ class UserRepository(
         runCatching { current.reload().await() }   // ignore failure when offline
         return auth.currentUser?.isEmailVerified == true
     }
-
+    fun isLoggedIn(): Boolean = auth.currentUser != null
     fun logout() = auth.signOut()
 }

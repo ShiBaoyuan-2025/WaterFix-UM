@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -16,6 +17,7 @@ class MapActivity : AppCompatActivity() {
 
     private lateinit var map: MapView
     private val db = FirebaseFirestore.getInstance()
+    private var reportsListener: ListenerRegistration? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,7 +34,7 @@ class MapActivity : AppCompatActivity() {
     }
 
     private fun loadReportMarkers() {
-        db.collection("reports").addSnapshotListener { snapshots, _ ->
+        reportsListener = db.collection("reports").addSnapshotListener { snapshots, _ ->
             map.overlays.clear()
             snapshots?.forEach { doc ->
                 val lat = doc.getDouble("latitude") ?: return@forEach
@@ -75,4 +77,11 @@ class MapActivity : AppCompatActivity() {
 
     override fun onResume() { super.onResume(); map.onResume() }
     override fun onPause() { super.onPause(); map.onPause() }
+
+    override fun onDestroy() {
+        reportsListener?.remove()
+        reportsListener = null
+        map.onDetach()
+        super.onDestroy()
+    }
 }
