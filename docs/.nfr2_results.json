@@ -1,0 +1,30 @@
+{
+  "project": "waterfix-um",
+  "rounds_per_level": 3,
+  "results": {
+    "50": {
+      "requests": 150,
+      "p50_ms": 190,
+      "p95_ms": 385,
+      "p99_ms": 433,
+      "max_ms": 472,
+      "mean_ms": 235,
+      "status_counts": {
+        "200": 150
+      },
+      "error_rate_pct": 0.0
+    },
+    "100": {
+      "requests": 300,
+      "p50_ms": 226,
+      "p95_ms": 300,
+      "p99_ms": 309,
+      "max_ms": 323,
+      "mean_ms": 230,
+      "status_counts": {
+        "200": 300
+      },
+      "error_rate_pct": 0.0
+    }
+  }
+}

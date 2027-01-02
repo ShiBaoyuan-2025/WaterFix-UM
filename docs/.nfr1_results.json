@@ -1,0 +1,74 @@
+[
+  {
+    "photo": "leak",
+    "trial": 1,
+    "ms": 2553,
+    "category": "",
+    "severity": "",
+    "manualReview": false
+  },
+  {
+    "photo": "leak",
+    "trial": 2,
+    "ms": 2638,
+    "category": "",
+    "severity": "",
+    "manualReview": false
+  },
+  {
+    "photo": "leak",
+    "trial": 3,
+    "ms": 4538,
+    "category": "",
+    "severity": "",
+    "manualReview": false
+  },
+  {
+    "photo": "tap",
+    "trial": 1,
+    "ms": 2673,
+    "category": "",
+    "severity": "",
+    "manualReview": false
+  },
+  {
+    "photo": "tap",
+    "trial": 2,
+    "ms": 2282,
+    "category": "",
+    "severity": "",
+    "manualReview": false
+  },
+  {
+    "photo": "tap",
+    "trial": 3,
+    "ms": 2501,
+    "category": "",
+    "severity": "",
+    "manualReview": false
+  },
+  {
+    "photo": "desk",
+    "trial": 1,
+    "ms": 2440,
+    "category": "",
+    "severity": "",
+    "manualReview": true
+  },
+  {
+    "photo": "desk",
+    "trial": 2,
+    "ms": 2503,
+    "category": "",
+    "severity": "",
+    "manualReview": true
+  },
+  {
+    "photo": "desk",
+    "trial": 3,
+    "ms": 3172,
+    "category": "",
+    "severity": "",
+    "manualReview": true
+  }
+]
